@@ -15,6 +15,30 @@ const nextConfig: NextConfig = {
       "frame-ancestors 'self' https://manage.wix.com https://*.wix.com https://*.wixsite.com https://editor.wix.com https://*.editor.wix.com https://*.editorx.com https://*.wixstudio.io https://*.wixstudio.com";
     return [
       {
+        // Unversioned alias — short cache; do not use for SRI / Custom Code
+        source: "/embed/widget.js",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, HEAD, OPTIONS" },
+          { key: "Access-Control-Allow-Headers", value: "Content-Type, Accept" },
+          { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+          { key: "Timing-Allow-Origin", value: "*" },
+          { key: "Cache-Control", value: "public, max-age=300" },
+        ],
+      },
+      {
+        // Immutable versioned runtime (Finding 3) — content at this URL never changes
+        source: "/embed/widget.:version.js",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, HEAD, OPTIONS" },
+          { key: "Access-Control-Allow-Headers", value: "Content-Type, Accept" },
+          { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+          { key: "Timing-Allow-Origin", value: "*" },
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
         source: "/embed/:path*",
         headers: [
           { key: "Access-Control-Allow-Origin", value: "*" },
@@ -22,6 +46,7 @@ const nextConfig: NextConfig = {
           { key: "Access-Control-Allow-Headers", value: "Content-Type, Accept" },
           { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
           { key: "Timing-Allow-Origin", value: "*" },
+          { key: "Cache-Control", value: "public, max-age=86400" },
         ],
       },
       {

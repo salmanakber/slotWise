@@ -120,16 +120,33 @@ for (const map of maps) {
 cpSync(pkg, join(staging, "package.json"));
 cpSync(lock, join(staging, "package-lock.json"));
 
-// Published-site runtime (outside Designer bundle) — include unchanged for review traceability.
+// Published-site runtime (outside Designer bundle) — exact bytes of the versioned CDN file.
+const RUNTIME_VERSION = "0.5.0"; // keep in sync with src/lib/widget-runtime.ts
 const runtimeDir = join(root, "..", "public", "embed");
-const runtimeJs = join(runtimeDir, "widget.js");
-const runtimeMap = join(runtimeDir, "widget.js.map");
+const versionedJs = join(runtimeDir, `widget.${RUNTIME_VERSION}.js`);
+const versionedMap = join(runtimeDir, `widget.${RUNTIME_VERSION}.js.map`);
+const runtimeJs = existsSync(versionedJs) ? versionedJs : join(runtimeDir, "widget.js");
+const runtimeMap = existsSync(versionedMap)
+  ? versionedMap
+  : join(runtimeDir, "widget.js.map");
 if (existsSync(runtimeJs)) {
   mkdirSync(join(staging, "runtime"), { recursive: true });
+  // Reviewers compare runtime/widget.js to the live versioned URL bytes
   cpSync(runtimeJs, join(staging, "runtime", "widget.js"));
+  cpSync(runtimeJs, join(staging, "runtime", `widget.${RUNTIME_VERSION}.js`));
   if (existsSync(runtimeMap)) {
     cpSync(runtimeMap, join(staging, "runtime", "widget.js.map"));
+    cpSync(runtimeMap, join(staging, "runtime", `widget.${RUNTIME_VERSION}.js.map`));
   }
+  writeFileSync(
+    join(staging, "runtime", "URL.txt"),
+    [
+      `served=https://slotwise.hindaralabs.com/embed/widget.${RUNTIME_VERSION}.js`,
+      `map=https://slotwise.hindaralabs.com/embed/widget.${RUNTIME_VERSION}.js.map`,
+      `note=runtime/widget.js bytes must match the served URL exactly (immutable versioned path).`,
+      "",
+    ].join("\n"),
+  );
 }
 
 function zipWithSystemZip() {

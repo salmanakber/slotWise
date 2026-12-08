@@ -1,9 +1,10 @@
 /**
  * Wix-facing embed helpers. Does not touch Webflow Custom Code registration.
- * Same hosted runtime as Webflow customer sites: public/embed/widget.js
+ * Same hosted versioned runtime as Webflow customer sites.
  */
+import { slotwiseWidgetUrl } from "@/lib/widget-runtime";
 
-export const SLOTWISE_WIDGET_URL = "https://slotwise.hindaralabs.com/embed/widget.js";
+export const SLOTWISE_WIDGET_URL = slotwiseWidgetUrl("https://slotwise.hindaralabs.com");
 
 export function wixMountHtml(publicKey: string) {
   const key = publicKey.trim();

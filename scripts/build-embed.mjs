@@ -1,6 +1,7 @@
 /**
  * Builds the Marketplace-reviewed in-page runtime:
- *   public/embed/widget.js (+ .map via write-widget-sourcemap.mjs)
+ *   public/embed/widget.js (+ .map)
+ *   public/embed/widget.<VERSION>.js (+ .map) — immutable URL for Custom Code / SRI
  *
  * No iframes — React mounts into [data-slotwise-widget] on the customer page.
  */
@@ -8,7 +9,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const esbuild = require("esbuild");
@@ -20,6 +21,11 @@ const cssIn = join(embedDir, "embed.css");
 const cssGenerated = join(embedDir, "embed.generated.css");
 const entry = join(embedDir, "main.tsx");
 const outJs = join(outDir, "widget.js");
+
+// Keep in sync with src/lib/widget-runtime.ts
+const VERSION = "0.5.0";
+const versionedJs = join(outDir, `widget.${VERSION}.js`);
+const versionedMap = join(outDir, `widget.${VERSION}.js.map`);
 
 mkdirSync(outDir, { recursive: true });
 
@@ -54,7 +60,6 @@ await esbuild.build({
   logLevel: "info",
 });
 
-// Keep esbuild's external map as the reviewable widget.js.map
 if (!existsSync(`${outJs}.map`)) {
   throw new Error("esbuild did not emit widget.js.map");
 }
@@ -65,9 +70,19 @@ if (!/sourceMappingURL=widget\.js\.map/.test(js)) {
   writeFileSync(outJs, js);
 }
 
+// Immutable versioned copy (exact same bytes + versioned map URL)
+const versionedBody = js.replace(
+  /\/\/[#@]\s*sourceMappingURL=widget\.js\.map\s*$/m,
+  `//# sourceMappingURL=widget.${VERSION}.js.map\n`,
+);
+writeFileSync(versionedJs, versionedBody);
+copyFileSync(`${outJs}.map`, versionedMap);
+
 execSync(`node "${join(root, "scripts", "write-widget-sri.mjs")}"`, {
   cwd: root,
   stdio: "inherit",
 });
 
-console.log("Embed runtime ready:", outJs);
+console.log("Embed runtime ready:");
+console.log(" ", outJs);
+console.log(" ", versionedJs, "(Custom Code / SRI — do not overwrite after release)");

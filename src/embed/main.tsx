@@ -106,14 +106,18 @@ function markRuntimeReady() {
 
 function resolveAppOrigin(): string {
   // document.currentScript is null when boot runs after DOMContentLoaded
+  const stripWidget = (src: string) =>
+    src.replace(/\/embed\/widget(?:\.[0-9]+\.[0-9]+\.[0-9]+)?\.js(?:\.map)?.*$/, "") || APP_ORIGIN;
   const current = document.currentScript as HTMLScriptElement | null;
   if (current?.src) {
-    return current.src.replace(/\/embed\/widget\.js(?:\.map)?.*$/, "") || APP_ORIGIN;
+    return stripWidget(current.src);
   }
-  const tags = document.querySelectorAll<HTMLScriptElement>('script[src*="/embed/widget.js"]');
+  const tags = document.querySelectorAll<HTMLScriptElement>(
+    'script[src*="/embed/widget.js"], script[src*="/embed/widget."]',
+  );
   const last = tags[tags.length - 1];
   if (last?.src) {
-    return last.src.replace(/\/embed\/widget\.js(?:\.map)?.*$/, "") || APP_ORIGIN;
+    return stripWidget(last.src);
   }
   return APP_ORIGIN;
 }

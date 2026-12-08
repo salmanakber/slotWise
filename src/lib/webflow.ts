@@ -4,6 +4,18 @@
  */
 
 import { getPlatformSecrets } from "@/lib/platform-config";
+import {
+  SLOTWISE_WIDGET_SCRIPT_NAME,
+  SLOTWISE_WIDGET_SCRIPT_VERSION,
+  slotwiseWidgetUrl,
+  slotwiseWidgetVersionedFilename,
+} from "@/lib/widget-runtime";
+
+export {
+  SLOTWISE_WIDGET_SCRIPT_NAME,
+  SLOTWISE_WIDGET_SCRIPT_VERSION,
+  slotwiseWidgetUrl,
+} from "@/lib/widget-runtime";
 
 const WEBFLOW_AUTH = "https://webflow.com/oauth/authorize";
 const WEBFLOW_TOKEN = "https://api.webflow.com/oauth/access_token";
@@ -244,10 +256,6 @@ export async function fetchWebflowSites(accessToken: string) {
   }
 }
 
-/** Hosted runtime version — bump when public/embed/widget.js bytes change. */
-export const SLOTWISE_WIDGET_SCRIPT_VERSION = "0.4.2";
-export const SLOTWISE_WIDGET_SCRIPT_NAME = "Slotwise Widget";
-
 type RegisteredScript = {
   id?: string;
   displayName?: string;
@@ -269,11 +277,20 @@ type AppliedScript = {
  */
 export async function registerHostedWidgetScript(accessToken: string, siteId: string) {
   const appUrl = appOrigin();
-  const hostedLocation = `${appUrl}/embed/widget.js`;
+  // Versioned immutable URL — never point Custom Code / SRI at /embed/widget.js
+  const hostedLocation = slotwiseWidgetUrl(appUrl);
 
-  const fileRes = await fetch(hostedLocation);
-  if (!fileRes.ok) throw new Error("Could not fetch widget.js for integrity hash");
-  const body = Buffer.from(await fileRes.arrayBuffer());
+  // Prefer on-disk bytes (same bytes as review ZIP) so SRI matches before CDN catch-up
+  let body: Buffer;
+  try {
+    const { readFileSync } = await import("fs");
+    const { join } = await import("path");
+    body = readFileSync(join(process.cwd(), "public", "embed", slotwiseWidgetVersionedFilename()));
+  } catch {
+    const fileRes = await fetch(hostedLocation);
+    if (!fileRes.ok) throw new Error("Could not fetch versioned widget.js for integrity hash");
+    body = Buffer.from(await fileRes.arrayBuffer());
+  }
   const { createHash } = await import("crypto");
   const integrityHash = `sha256-${createHash("sha256").update(body).digest("base64")}`;
 
@@ -395,7 +412,7 @@ export async function ensureWidgetCustomCode(accessToken: string, webflowSiteId:
   return {
     scriptId,
     version: registered.version || SLOTWISE_WIDGET_SCRIPT_VERSION,
-    hostedLocation: `${appOrigin()}/embed/widget.js`,
+    hostedLocation: slotwiseWidgetUrl(appOrigin()),
     integrityHash: registered.integrityHash || null,
   };
 }
@@ -403,7 +420,7 @@ export async function ensureWidgetCustomCode(accessToken: string, webflowSiteId:
 /** Script tag + mount node for Marketplace runtime tests (SRI required). */
 export function widgetInstallSnippet(publicKey: string) {
   const appUrl = appOrigin();
-  // Prefer on-disk bytes so the integrity matches what we ship in /public/embed/widget.js
+  const src = slotwiseWidgetUrl(appUrl);
   let integrity = "";
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -412,13 +429,13 @@ export function widgetInstallSnippet(publicKey: string) {
     const { createHash } = require("crypto") as typeof import("crypto");
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { join } = require("path") as typeof import("path");
-    const body = readFileSync(join(process.cwd(), "public/embed/widget.js"));
+    const body = readFileSync(join(process.cwd(), "public/embed", slotwiseWidgetVersionedFilename()));
     integrity = `sha256-${createHash("sha256").update(body).digest("base64")}`;
   } catch {
     integrity = "";
   }
   const script = integrity
-    ? `<script src="${appUrl}/embed/widget.js" integrity="${integrity}" crossorigin="anonymous"></script>`
-    : `<script src="${appUrl}/embed/widget.js" crossorigin="anonymous"></script>`;
+    ? `<script src="${src}" integrity="${integrity}" crossorigin="anonymous"></script>`
+    : `<script src="${src}" crossorigin="anonymous"></script>`;
   return `${script}\n<div data-slotwise-widget data-site="${publicKey}"></div>`;
 }
