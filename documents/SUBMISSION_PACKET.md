@@ -13,9 +13,9 @@
 - `designer-extension/source-maps.zip` (private review artifact)
 
 **Hosted runtime (pin in Preflight)**
-- URL: `https://slotwise.hindaralabs.com/embed/widget.0.5.1.js` (immutable versioned path)
-- SHA-256 hex: `64da7374b0c3378ad038a3b62463ab935f2ebce9842d1825ddcae150adcf8b14`
-- SRI: `sha256-ZNpzdLDDN4rQOKO2JGOrk18uvOmELRgl3crhUK3PixQ=`
+- URL: `https://slotwise.hindaralabs.com/embed/widget.0.5.2.js` (immutable versioned path)
+- SHA-256 hex: `6fb0113ff2c8ff5af7375480919648031ff2442f755b2a320727ed0b9c840f2a`
+- SRI: `sha256-b7ARP/LI/1r3N1SAkZZIAx/yRC91WyoyByftC5yEDyo=`
 
 ---
 
@@ -83,7 +83,7 @@ Slotwise does **not** place an externally hosted iframe on the Designer canvas o
 
 - **Designer:** “Add booking” inserts a mount element only: a `div` with `data-slotwise-widget` / `data-site`. No `<iframe>` is created on the canvas.
 - **Published site:** Slotwise registers and applies one hosted script through the Webflow Custom Code API:
-  - URL: `https://slotwise.hindaralabs.com/embed/widget.0.5.1.js` (immutable versioned path; review ZIP `runtime/widget.js` = exact bytes)
+  - URL: `https://slotwise.hindaralabs.com/embed/widget.0.5.2.js` (immutable versioned path; review ZIP `runtime/widget.js` = exact bytes)
   - Registered with Subresource Integrity and `crossorigin="anonymous"` via Webflow hosted script registration.
 - **What the script does:** On published pages it finds `[data-slotwise-widget]` mounts and renders the booking UI **in-page** (client-side React mount into the div). It calls Slotwise public HTTPS APIs (`/api/v1/sites/...`) for site config, availability, and bookings. It does not create an externally hosted iframe as the primary booking surface.
 - **Why Custom Code:** So the runtime is visible, versioned, removable on uninstall, and pin-able for Marketplace review (immutable bytes + SRI).
@@ -139,7 +139,7 @@ Slotwise adds booking and appointment scheduling to Webflow sites.
 
 What you get
 - A Designer Extension that places a booking mount on your canvas (a div marker — not an externally hosted iframe).
-- A hosted runtime script (https://slotwise.hindaralabs.com/embed/widget.0.5.1.js — immutable versioned URL) applied through the Webflow Custom Code API. On published pages the script finds the mount and renders the booking UI in-page, then calls Slotwise HTTPS APIs for availability and bookings.
+- A hosted runtime script (https://slotwise.hindaralabs.com/embed/widget.0.5.2.js — immutable versioned URL) applied through the Webflow Custom Code API. On published pages the script finds the mount and renders the booking UI in-page, then calls Slotwise HTTPS APIs for availability and bookings.
 - An owner dashboard for services, availability, branding, staff, notifications, and integrations (Stripe, Google Calendar/Meet, Zoom, Microsoft Teams/Outlook, Mailchimp, Google Analytics 4, Meta Pixel, and AI Calendar Chat on eligible plans).
 
 What you need first
@@ -149,7 +149,7 @@ What you need first
 - Optional credentials for Google, Zoom, Microsoft, Mailchimp, GA4, or Meta Pixel if you enable those integrations.
 
 Code applied to customer sites
-- Slotwise registers a versioned hosted runtime (`widget.0.5.1.js`, SRI) and applies it via Webflow Custom Code on the booking page only (footer) when you place a mount — not site-wide on every page.
+- Slotwise registers a versioned hosted runtime (`widget.0.5.2.js`, SRI) and applies it via Webflow Custom Code on the booking page only (footer) when you place a mount — not site-wide on every page.
 - On that page the script finds `[data-slotwise-widget]`, injects scoped styles only when a mount exists, and renders the booking UI inside that container (in-page, no booking iframe). It does not set attributes on `<html>`/`<body>` or rewrite unrelated page iframes.
 - On uninstall, Slotwise removes App-applied site-level and page-level Custom Code. You Publish so the change goes live. Slotwise never publishes your site without your direct Publish action.
 

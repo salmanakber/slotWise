@@ -118,7 +118,6 @@ export default function AiChatAnalyticsPage() {
               <span className="text-[11px] font-black uppercase tracking-[0.14em]" style={{ color: "var(--ac)" }}>
                 Chat for Your Calendar
               </span>
-              <em className="sw-tag !normal-case !tracking-normal">BETA</em>
               <em className="sw-tag !normal-case !tracking-normal">Business+</em>
             </div>
             <h1 className="m-0 text-[22px] font-extrabold tracking-tight sm:text-[26px]">

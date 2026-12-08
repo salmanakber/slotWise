@@ -8,12 +8,8 @@ export function resolvePublicApiBase(explicit?: string | null): string {
   }
   if (typeof window === "undefined") return "";
   try {
-    const host = window.location.hostname || "";
-    if (
-      host === "slotwise.hindaralabs.com" ||
-      host === "localhost" ||
-      host === "127.0.0.1"
-    ) {
+    // Production ship only — never bake localhost/loopback into widget.js (Marketplace).
+    if ((window.location.hostname || "") === "slotwise.hindaralabs.com") {
       return "";
     }
   } catch {

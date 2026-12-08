@@ -942,7 +942,6 @@ export async function boot(root: HTMLElement) {
     return `<section class="card ai-chat-card">
       <div class="card-h-row">
         ${cardTitle(icons.chat, "Chat")}
-        <em class="pill pill-ac">BETA</em>
       </div>
       <p class="lead">Visitors ask “What’s free this weekend?” and get answers from your events.</p>
       ${
@@ -982,7 +981,6 @@ export async function boot(root: HTMLElement) {
         <section class="card ai-chat-hero">
           <div class="card-h-row">
             ${cardTitle(icons.chat, "Chat for Your Calendar")}
-            <em class="pill pill-ac">BETA</em>
           </div>
           <p class="lead">Natural answers trained on your live events, hours, and open slots — plus owner analytics.</p>
         </section>
@@ -1012,7 +1010,6 @@ export async function boot(root: HTMLElement) {
       <section class="card ai-chat-hero">
         <div class="card-h-row">
           ${cardTitle(icons.chat, "Chat for Your Calendar")}
-          <em class="pill pill-ac">BETA</em>
         </div>
         <p class="lead">Natural answers from your calendar — events, hours, and open times.</p>
         <label class="toggle-row">

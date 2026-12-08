@@ -42,7 +42,7 @@ const TITLES: Record<string, [string, string]> = {
   "/dashboard/bookings": ["Bookings", "Month calendar, customer details, deposits & meeting links"],
   "/dashboard/services": ["Events", "Edit events, pricing, and performance reports"],
   "/dashboard/staff": ["Team", "People shown under Who on your booking calendar"],
-  "/dashboard/ai-chat": ["Chat", "Visitor calendar Q&A analytics (BETA)"],
+  "/dashboard/ai-chat": ["Chat", "Visitor calendar Q&A analytics"],
   "/dashboard/availability": ["Availability", "Weekly hours and blocked date/time ranges"],
   "/dashboard/notifications": ["Notifications", "Inbox, bookings alerts, and delivery settings"],
   "/dashboard/payments": ["Payments", "Deposits, fees and refunds"],

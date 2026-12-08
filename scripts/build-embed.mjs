@@ -23,7 +23,7 @@ const entry = join(embedDir, "main.tsx");
 const outJs = join(outDir, "widget.js");
 
 // Keep in sync with src/lib/widget-runtime.ts
-const VERSION = "0.5.1";
+const VERSION = "0.5.2";
 const versionedJs = join(outDir, `widget.${VERSION}.js`);
 const versionedMap = join(outDir, `widget.${VERSION}.js.map`);
 

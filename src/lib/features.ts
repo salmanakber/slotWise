@@ -106,7 +106,7 @@ export const FEATURE_FLAGS = [
   },
   {
     key: "ai",
-    label: "AI calendar chat (BETA)",
+    label: "AI calendar chat",
     description: "Visitors ask the calendar; owners get chat analytics",
     phase: "P1",
     enabled: true,

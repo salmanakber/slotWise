@@ -3,7 +3,7 @@
  * Versioned URL is immutable: never overwrite bytes at a released path.
  * Bump VERSION whenever public/embed/widget.js bytes change, then rebuild embed.
  */
-export const SLOTWISE_WIDGET_SCRIPT_VERSION = "0.5.1";
+export const SLOTWISE_WIDGET_SCRIPT_VERSION = "0.5.2";
 export const SLOTWISE_WIDGET_SCRIPT_NAME = "Slotwise Widget";
 
 /** Canonical unversioned build output (also mirrored to the versioned filename). */

@@ -348,19 +348,8 @@ export function CalendarChat({
           >
             ✦
           </span>
-          <span className="min-w-0">
-            <span className="flex items-center gap-1.5">
-              <span className="truncate text-[12.5px] font-extrabold tracking-tight">Ask Chat</span>
-              <em
-                className="rounded px-1 py-px text-[8px] font-black uppercase tracking-[0.08em] not-italic"
-                style={{
-                  background: `color-mix(in srgb, ${accent} 16%, transparent)`,
-                  color: accent,
-                }}
-              >
-                Beta
-              </em>
-            </span>
+          <span className="min-w-0 truncate text-[12.5px] font-extrabold tracking-tight">
+            Ask Chat
           </span>
         </button>
       </div>
