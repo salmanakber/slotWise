@@ -310,14 +310,15 @@ export function uninstallWebflow(body: {
   );
 }
 
-/** Register + apply hosted widget.js via Webflow Custom Code (no manual paste). */
+/** Register + apply hosted widget.js on the current page only (Finding 4). */
 export function ensureRuntime(body: {
   webflowSiteId?: string | null;
   publicKey?: string | null;
+  webflowPageId?: string | null;
 }) {
   return req<{
     ok: boolean;
-    applied?: { scriptId: string; version: string; hostedLocation: string };
+    applied?: { scriptId: string; version: string; hostedLocation: string; scope?: string };
     note?: string;
     error?: string;
   }>("/api/designer/runtime", {

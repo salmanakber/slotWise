@@ -22,6 +22,22 @@ export async function detectWebflowSiteId(): Promise<string | null> {
   }
 }
 
+/** Current Designer page id — used for page-scoped Custom Code (not site-wide). */
+export async function detectWebflowPageId(): Promise<string | null> {
+  try {
+    const page = await wf()?.getCurrentPage?.();
+    if (!page) return null;
+    if (typeof page.getId === "function") {
+      const id = await page.getId();
+      return typeof id === "string" && id ? id : null;
+    }
+    if (typeof page.id === "string" && page.id) return page.id;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Webflow Designer ID token — proves the current Designer user.
  * Resolved server-side via POST /beta/token/resolve (never trusted raw).

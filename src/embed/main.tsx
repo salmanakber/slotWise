@@ -1,25 +1,24 @@
 /**
  * In-page Slotwise booking runtime for Webflow Custom Code.
- * Mounts React into [data-slotwise-widget] — no iframes.
+ * Finding 4: no-op without a mount; styles scoped to .slotwise-host;
+ * does not mutate html/body/window globals or rewrite page iframes.
  */
 import { createRoot, type Root } from "react-dom/client";
 import { BookingWidget } from "@/components/widget/booking-widget";
 import cssText from "./embed.generated.css";
 
-declare global {
-  interface Window {
-    __slotwiseBooted?: boolean;
-    __slotwiseRoots?: Map<Element, Root>;
-  }
-}
-
 const STYLE_ID = "slotwise-embed-css";
 const APP_ORIGIN = "https://slotwise.hindaralabs.com";
+
+/** Module-local only — do not hang flags on window (Marketplace Finding 4). */
+let booted = false;
+const roots = new WeakMap<Element, Root>();
 
 function ensureStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
   style.id = STYLE_ID;
+  style.setAttribute("data-slotwise", "scoped");
   style.textContent = cssText;
   document.head.appendChild(style);
 }
@@ -35,7 +34,8 @@ function publicKeyFrom(el: Element): string | null {
   return fromBook ? fromBook[1] : null;
 }
 
-function stripLegacyIframes(el: HTMLElement) {
+/** Only strip legacy iframes inside our own mount — never scan the whole page. */
+function stripLegacyIframesInHost(el: HTMLElement) {
   const frames = el.querySelectorAll("iframe");
   frames.forEach((frame) => {
     const src = frame.getAttribute("src") || "";
@@ -50,13 +50,11 @@ function mountOne(el: HTMLElement, apiBase: string) {
   const publicKey = publicKeyFrom(el);
   if (!publicKey) return;
 
-  stripLegacyIframes(el);
-  // Clear Designer placeholder text/nodes before React mount
+  stripLegacyIframesInHost(el);
   el.innerHTML = "";
   el.setAttribute("data-slotwise-mounted", "1");
+  el.setAttribute("data-runtime-ready", "slotwise");
   el.classList.add("slotwise-host");
-  // Width is applied by BookingWidget (fixed px + !important for Day/Week strip).
-  // Start fluid so Wide board can fill; strip modes override with !important.
   el.style.setProperty("max-width", "100%", "important");
   el.style.setProperty("min-width", "0", "important");
   el.style.setProperty("box-sizing", "border-box", "important");
@@ -68,46 +66,17 @@ function mountOne(el: HTMLElement, apiBase: string) {
   el.appendChild(rootEl);
 
   const root = createRoot(rootEl);
-  if (!window.__slotwiseRoots) window.__slotwiseRoots = new Map();
-  window.__slotwiseRoots.set(el, root);
+  roots.set(el, root);
 
   root.render(
     <BookingWidget publicKey={publicKey} host="inline" apiBase={apiBase} />,
   );
 }
 
-/** Convert leftover Designer iframes (old installs) into in-page mounts. */
-function migrateOrphanIframes(apiBase: string) {
-  const frames = document.querySelectorAll("iframe");
-  frames.forEach((iframe) => {
-    const src = iframe.getAttribute("src") || "";
-    const m = src.match(/\/book\/(sw_[a-zA-Z0-9]+)/);
-    if (!m) return;
-    if (iframe.closest("[data-slotwise-mounted='1']")) return;
-    const key = m[1];
-    const wrap = document.createElement("div");
-    wrap.setAttribute("data-slotwise-widget", key);
-    wrap.setAttribute("data-site", key);
-    wrap.style.width = "100%";
-    wrap.style.maxWidth = "100%";
-    iframe.replaceWith(wrap);
-    mountOne(wrap, apiBase);
-  });
-}
-
-function markRuntimeReady() {
-  try {
-    document.documentElement.setAttribute("data-runtime-ready", "slotwise");
-    if (document.body) document.body.setAttribute("data-runtime-ready", "slotwise");
-  } catch {
-    /* ignore */
-  }
-}
-
 function resolveAppOrigin(): string {
-  // document.currentScript is null when boot runs after DOMContentLoaded
   const stripWidget = (src: string) =>
-    src.replace(/\/embed\/widget(?:\.[0-9]+\.[0-9]+\.[0-9]+)?\.js(?:\.map)?.*$/, "") || APP_ORIGIN;
+    src.replace(/\/embed\/widget(?:\.[0-9]+\.[0-9]+\.[0-9]+)?\.js(?:\.map)?.*$/, "") ||
+    APP_ORIGIN;
   const current = document.currentScript as HTMLScriptElement | null;
   if (current?.src) {
     return stripWidget(current.src);
@@ -123,17 +92,16 @@ function resolveAppOrigin(): string {
 }
 
 function boot() {
-  if (window.__slotwiseBooted) return;
-  window.__slotwiseBooted = true;
-
-  ensureStyles();
-
-  const base = resolveAppOrigin();
+  if (booted) return;
 
   const nodes = document.querySelectorAll<HTMLElement>("[data-slotwise-widget]");
+  // Finding 4: if this page has no booking mount, change nothing (no CSS, no DOM flags).
+  if (!nodes.length) return;
+
+  booted = true;
+  ensureStyles();
+  const base = resolveAppOrigin();
   nodes.forEach((el) => mountOne(el, base));
-  migrateOrphanIframes(base);
-  markRuntimeReady();
 }
 
 if (document.readyState === "loading") {

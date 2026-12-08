@@ -162,14 +162,15 @@ async function upsertSiteFromWebflow(args: {
     },
   });
 
-  // Dynamically register + apply hosted widget.js (SRI) so published pages load the runtime.
-  // Uninstall removes it via purgeAppCustomCode. Site owner must Publish for it to go live.
+  // Register hosted widget.js (SRI) but do NOT apply site-wide (Finding 4).
+  // Page-level apply happens when the owner places a booking mount in Designer.
+  // Uninstall still purges site + page Custom Code via purgeAppCustomCode.
   if (wfSite?.id) {
     try {
       await ensureWidgetCustomCode(token.access_token, wfSite.id);
       await prisma.site.update({
         where: { id: site.id },
-        data: { customCodeApplied: true },
+        data: { customCodeApplied: false },
       });
     } catch (e) {
       console.error("[webflow-provision] ensureWidgetCustomCode", wfSite.id, e);

@@ -121,7 +121,7 @@ cpSync(pkg, join(staging, "package.json"));
 cpSync(lock, join(staging, "package-lock.json"));
 
 // Published-site runtime (outside Designer bundle) — exact bytes of the versioned CDN file.
-const RUNTIME_VERSION = "0.5.0"; // keep in sync with src/lib/widget-runtime.ts
+const RUNTIME_VERSION = "0.5.1"; // keep in sync with src/lib/widget-runtime.ts
 const runtimeDir = join(root, "..", "public", "embed");
 const versionedJs = join(runtimeDir, `widget.${RUNTIME_VERSION}.js`);
 const versionedMap = join(runtimeDir, `widget.${RUNTIME_VERSION}.js.map`);

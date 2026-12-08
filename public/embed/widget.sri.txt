@@ -1,6 +1,6 @@
-integrity=sha256-4jofZ66kPGIoaDmiAuBJxpwl5NYN9wX1GA90QJ89g5g=
-sha256-hex=e23a1f67aea43c62286839a202e049c69c25e4d60df705f5180f74409f3d8398
-bytes=385181
-file=/Users/macbook/slotWise/public/embed/widget.0.5.0.js
-url=https://slotwise.hindaralabs.com/embed/widget.0.5.0.js
-script=<script src="https://slotwise.hindaralabs.com/embed/widget.0.5.0.js" integrity="sha256-4jofZ66kPGIoaDmiAuBJxpwl5NYN9wX1GA90QJ89g5g=" crossorigin="anonymous"></script>
+integrity=sha256-e0cZfmMnOglqlrl4UyGkRq0pdDRgnepxMvTurj4wawY=
+sha256-hex=7b47197e63273a096a96b9785321a446ad297434609dea7132f4eeae3e306b06
+bytes=381672
+file=/Users/macbook/slotWise/public/embed/widget.0.5.1.js
+url=https://slotwise.hindaralabs.com/embed/widget.0.5.1.js
+script=<script src="https://slotwise.hindaralabs.com/embed/widget.0.5.1.js" integrity="sha256-e0cZfmMnOglqlrl4UyGkRq0pdDRgnepxMvTurj4wawY=" crossorigin="anonymous"></script>

@@ -1535,13 +1535,13 @@ export function BookingWidget({
     floatingOpen && typeof document !== "undefined"
       ? createPortal(
           <div
-            className="sw-w-backdrop sw-popup-overlay"
+            className="slotwise-popup-root sw-w-backdrop sw-popup-overlay"
             role="dialog"
             aria-modal="true"
             aria-label="Book an appointment"
           >
             <style>{`
-              .sw-popup-overlay {
+              .slotwise-popup-root.sw-popup-overlay {
                 position: fixed !important;
                 inset: 0 !important;
                 z-index: 2147483000 !important;
@@ -1555,7 +1555,7 @@ export function BookingWidget({
                 -webkit-backdrop-filter: blur(4px);
                 box-sizing: border-box !important;
               }
-              .sw-popup-panel {
+              .slotwise-popup-root .sw-popup-panel {
                 position: relative !important;
                 z-index: 1 !important;
                 width: min(100%, ${isHorizontal ? 980 : stripWidthPx}px) !important;

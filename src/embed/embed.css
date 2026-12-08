@@ -1,11 +1,16 @@
-@import "tailwindcss";
+/*
+ * Finding 4: no Tailwind preflight (no global element reset).
+ * Utilities only load when the page has a booking mount (page-scoped Custom Code
+ * + boot() no-op without [data-slotwise-widget]).
+ */
+@layer theme, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 
-/* Scan widget + brand UI used by the in-page runtime */
 @source "../components/widget/**/*.{tsx,ts}";
 @source "../components/brand/**/*.{tsx,ts}";
 @source "./main.tsx";
 
-/* Scoped host chrome for Webflow in-page mounts */
 .slotwise-host {
   position: relative;
   display: block;
@@ -20,6 +25,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .slotwise-host.is-gone,
@@ -33,7 +39,10 @@
   border: 0 !important;
 }
 
-/* Keep common widget animations if referenced */
+.slotwise-popup-root {
+  box-sizing: border-box;
+}
+
 @keyframes sw-w-rise {
   from {
     opacity: 0;
@@ -45,6 +54,6 @@
   }
 }
 
-.sw-w-rise {
+.slotwise-host .sw-w-rise {
   animation: sw-w-rise 0.35s ease-out both;
 }

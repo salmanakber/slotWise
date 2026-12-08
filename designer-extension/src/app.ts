@@ -1,6 +1,7 @@
 import * as api from "./api";
 import {
   canDesignOnCanvas,
+  detectWebflowPageId,
   detectWebflowSiteId,
   getDesignerMode,
   insertBookingMount,
@@ -434,11 +435,13 @@ export async function boot(root: HTMLElement) {
     try {
       const calendarStyle =
         state.branding?.calendarStyle || state.bootstrap.site?.calendarStyle || undefined;
-      // Dynamically apply hosted widget.js (SRI) on the Webflow site — no manual Custom Code paste.
+      // Apply hosted widget.js to this page only (Finding 4 — not site-wide).
       try {
+        const webflowPageId = await detectWebflowPageId();
         await api.ensureRuntime({
           webflowSiteId: state.webflowSiteId,
           publicKey: state.bootstrap.site.publicKey,
+          webflowPageId,
         });
       } catch (runtimeErr) {
         console.warn("[slotwise] ensureRuntime", runtimeErr);

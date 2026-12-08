@@ -374,27 +374,102 @@ export async function getSiteCustomCode(accessToken: string, siteId: string) {
   }
 }
 
+export async function getPageCustomCode(accessToken: string, pageId: string) {
+  try {
+    const data = await wfGet<{ scripts?: AppliedScript[] }>(
+      `/pages/${pageId}/custom_code`,
+      accessToken,
+    );
+    return data.scripts || [];
+  } catch {
+    return [] as AppliedScript[];
+  }
+}
+
 /**
- * Ensure Slotwise widget.js is registered + applied on the Webflow site (footer).
- * Call on install and when placing the booking embed. Owner must Publish for it to go live.
+ * Marketplace Finding 4: do NOT apply widget.js site-wide (loads on every page).
+ * Clear any prior site-level Slotwise apply; script is registered but only applied per page.
  */
-export async function ensureWidgetCustomCode(accessToken: string, webflowSiteId: string) {
+export async function clearSiteLevelWidgetCustomCode(
+  accessToken: string,
+  webflowSiteId: string,
+) {
+  const existing = await getSiteCustomCode(accessToken, webflowSiteId);
+  if (!existing.length) return { cleared: false };
+
+  const listed = await listRegisteredScripts(accessToken, webflowSiteId);
+  const slotwiseIds = new Set(
+    listed
+      .filter(
+        (s) =>
+          s.displayName === SLOTWISE_WIDGET_SCRIPT_NAME ||
+          (s.hostedLocation && /\/embed\/widget/i.test(s.hostedLocation)) ||
+          (s.id && s.id.toLowerCase().includes("slotwise")),
+      )
+      .map((s) => s.id)
+      .filter(Boolean) as string[],
+  );
+
+  const kept = existing.filter((s) => !slotwiseIds.has(s.id));
+  if (kept.length === existing.length) return { cleared: false };
+
+  const res = await fetch(`${WEBFLOW_API}/sites/${webflowSiteId}/custom_code`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify({ scripts: kept }),
+  });
+  if (!res.ok) {
+    // Fallback: wipe site-level App scripts entirely
+    await fetch(`${WEBFLOW_API}/sites/${webflowSiteId}/custom_code`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}`, accept: "application/json" },
+    }).catch(() => null);
+  }
+  return { cleared: true };
+}
+
+/**
+ * Register widget.js and apply it to a single page (footer).
+ * Finding 4: script must load only on pages that need the booking mount.
+ */
+export async function ensureWidgetCustomCode(
+  accessToken: string,
+  webflowSiteId: string,
+  opts?: { pageId?: string | null },
+) {
   const registered = await registerHostedWidgetScript(accessToken, webflowSiteId);
   const scriptId = registered.id;
   if (!scriptId) throw new Error("Registered script missing id");
+  const version = registered.version || SLOTWISE_WIDGET_SCRIPT_VERSION;
 
-  const existing = await getSiteCustomCode(accessToken, webflowSiteId);
+  // Always strip site-wide apply so non-booking pages stop loading the runtime
+  await clearSiteLevelWidgetCustomCode(accessToken, webflowSiteId);
+
+  const pageId = opts?.pageId?.trim() || null;
+  if (!pageId) {
+    return {
+      scriptId,
+      version,
+      hostedLocation: slotwiseWidgetUrl(appOrigin()),
+      integrityHash: registered.integrityHash || null,
+      scope: "registered_only" as const,
+      pageId: null,
+      note: "Script registered. Pass pageId to apply on the booking page only.",
+    };
+  }
+
+  const existing = await getPageCustomCode(accessToken, pageId);
   const others = existing.filter((s) => s.id !== scriptId);
   const scripts: AppliedScript[] = [
     ...others,
-    {
-      id: scriptId,
-      location: "footer",
-      version: registered.version || SLOTWISE_WIDGET_SCRIPT_VERSION,
-    },
+    { id: scriptId, location: "footer", version },
   ];
 
-  const res = await fetch(`${WEBFLOW_API}/sites/${webflowSiteId}/custom_code`, {
+  const res = await fetch(`${WEBFLOW_API}/pages/${pageId}/custom_code`, {
     method: "PUT",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -406,14 +481,16 @@ export async function ensureWidgetCustomCode(accessToken: string, webflowSiteId:
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Apply custom code failed: ${text}`);
+    throw new Error(`Apply page custom code failed: ${text}`);
   }
 
   return {
     scriptId,
-    version: registered.version || SLOTWISE_WIDGET_SCRIPT_VERSION,
+    version,
     hostedLocation: slotwiseWidgetUrl(appOrigin()),
     integrityHash: registered.integrityHash || null,
+    scope: "page" as const,
+    pageId,
   };
 }
 

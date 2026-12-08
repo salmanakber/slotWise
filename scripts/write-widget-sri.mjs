@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.5.0"; // keep in sync with src/lib/widget-runtime.ts
+const VERSION = "0.5.1"; // keep in sync with src/lib/widget-runtime.ts
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const versionedPath = join(root, "public", "embed", `widget.${VERSION}.js`);
 const fallbackPath = join(root, "public", "embed", "widget.js");
