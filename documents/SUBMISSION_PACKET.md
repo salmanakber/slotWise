@@ -1,8 +1,8 @@
 # Slotwise — Webflow resubmission packet
 
-**Support (only):** hindarapro@gmail.com  
-**Entity:** Hindara Labs  
-**Docs:** https://slotwise.hindaralabs.com/docs/webflow  
+**Support (only):** tidyflaw@gmail.com  
+**Entity:** Tidyflow  
+**Docs:** https://slotwise.hindaralabs.com/docs (guide: /docs/webflow)  
 **Privacy:** https://slotwise.hindaralabs.com/privacy  
 **Terms:** https://slotwise.hindaralabs.com/terms  
 **Install URL:** https://slotwise.hindaralabs.com/api/webflow/install  
@@ -27,7 +27,7 @@
 | 2 | Listing incomplete / conflicting | **Fixed — paste long description below** | Requirements, plans/prices/limits, docs URL, Custom Code disclosure; no “anti-iframe while using iframe”; Stripe fees disclosed; GA4/Meta named. |
 | 3 | Auto-publish on uninstall | **Fixed — notes below** | App never auto-publishes. Owner must click Publish. |
 | 4 | `pages:write` unused | **Fixed in OAuth** | Removed from `webflowScopes()`. Uncheck in App settings. Page Custom Code delete uses `custom_code:write`. |
-| 5 | Privacy / terms / support | **Fixed on site** | Privacy covers visitors + all third parties + retention/uninstall; entity Hindara Labs; terms describe submitted app (no P0–P2); support **hindarapro@gmail.com** only. |
+| 5 | Privacy / terms / support | **Fixed on site** | Privacy covers visitors + all third parties + retention/uninstall; entity Tidyflow; terms describe submitted app (no P0–P2); support **tidyflaw@gmail.com** only. |
 
 **Before submit you must still:** deploy Slotwise, upload new zips, uncheck `pages:write` in App settings, QA end-to-end on `.webflow.io`, run Preflight with the new SHA.
 
@@ -56,7 +56,7 @@ https://slotwise.hindaralabs.com/api/webflow/install
 ### Scope justifications (paste)
 
 **authorized_user:read**  
-Used on install via Get Authorized User (`/token/authorized_by`) to identify the installer and create/link the Hindara Labs / Slotwise workspace owner account.
+Used on install via Get Authorized User (`/token/authorized_by`) to identify the installer and create/link the Tidyflow / Slotwise workspace owner account.
 
 **sites:read**  
 Used to list authorized Webflow sites (`GET /sites`) and read site metadata (`GET /sites/{site_id}`) so Slotwise can link the correct site after OAuth.
@@ -118,8 +118,8 @@ We do **not** request `pages:write`. Page Custom Code delete is covered by `cust
 
 ### Privacy / terms / support (addresses Finding 5)
 
-- Operating entity: **Hindara Labs**
-- Support contact (submission and all public pages): **hindarapro@gmail.com**
+- Operating entity: **Tidyflow**
+- Support contact (submission and all public pages): **tidyflaw@gmail.com**
 - Privacy policy covers visitor widget data, retention, uninstall deletion, and third parties including Stripe, Google (Calendar/Meet/GA4), Meta Pixel, Zoom, Microsoft, Mailchimp, Webflow, email/SMS providers, and AI Calendar Chat.
 - Terms describe the submitted Hybrid App (Designer mount + Custom Code `widget.js` in-page runtime + dashboard + integrations) and state that Slotwise does not auto-publish.
 
@@ -129,7 +129,7 @@ We do **not** request `pages:write`. Page Custom Code delete is covered by `cust
 - Documentation: https://slotwise.hindaralabs.com/docs/webflow  
 - Please use the published `.webflow.io` testing site listed on the form with Slotwise installed.  
 - Stripe: sandbox / test mode available for review (Connect + deposits on Pro+).  
-- Highest plan / full features can be enabled for the review account on request to hindarapro@gmail.com.
+- Highest plan / full features can be enabled for the review account on request to tidyflaw@gmail.com.
 
 ---
 
@@ -165,7 +165,7 @@ Documentation
 Webflow install guide: https://slotwise.hindaralabs.com/docs/webflow
 
 Support
-hindarapro@gmail.com (Hindara Labs)
+tidyflaw@gmail.com (Tidyflow)
 
 ---
 

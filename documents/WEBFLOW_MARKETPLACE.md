@@ -29,7 +29,7 @@ Install URL:
 See `documents/MARKETPLACE_LISTING.md`
 
 ## Support
-`hindarapro@gmail.com` · Entity: Hindara Labs
+`tidyflaw@gmail.com` · Entity: Tidyflow
 
 ## Publish rule
 Slotwise never auto-publishes. Owner clicks Publish.

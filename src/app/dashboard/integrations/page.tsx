@@ -16,12 +16,13 @@ type ProviderRow = {
 };
 
 type IntegrationsPayload = {
+  channel?: string;
   webflow: {
     provider: string;
     platformConfigured: boolean;
     installUrl: string | null;
     hint: string | null;
-  };
+  } | null;
   wix?: {
     provider: string;
     platformConfigured: boolean;
@@ -29,7 +30,7 @@ type IntegrationsPayload = {
     landingUrl: string;
     docsUrl: string;
     hint: string | null;
-  };
+  } | null;
   stripe: {
     provider: string;
     platformConfigured: boolean;
@@ -620,58 +621,62 @@ function IntegrationsClient() {
           Core connections for your booking site.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--ln)] bg-[var(--sf)] p-4">
-            <div className="flex items-start gap-3">
-              <LogoMark bg="#4353FF">
-                <span className="text-[13px] font-black text-white">W</span>
-              </LogoMark>
-              <div className="min-w-0 flex-1">
-                <div className="font-extrabold">Webflow</div>
-                <p className="m-0 mt-1 text-[12.5px]" style={{ color: "var(--mut)" }}>
-                  {data.webflow.platformConfigured
-                    ? "Place the booking widget from Designer"
-                    : data.webflow.hint || "Not available yet"}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {data.webflow.platformConfigured && data.webflow.installUrl ? (
-                    <a href={data.webflow.installUrl} className="sw-btn sw-btn-primary">
-                      Connect
-                    </a>
-                  ) : (
-                    <em className="sw-tag sw-tag-muted">Unavailable</em>
-                  )}
+          {data.webflow ? (
+            <div className="rounded-2xl border border-[var(--ln)] bg-[var(--sf)] p-4">
+              <div className="flex items-start gap-3">
+                <LogoMark bg="#4353FF">
+                  <span className="text-[13px] font-black text-white">W</span>
+                </LogoMark>
+                <div className="min-w-0 flex-1">
+                  <div className="font-extrabold">Webflow</div>
+                  <p className="m-0 mt-1 text-[12.5px]" style={{ color: "var(--mut)" }}>
+                    {data.webflow.platformConfigured
+                      ? "Place the booking widget from Designer"
+                      : data.webflow.hint || "Not available yet"}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {data.webflow.platformConfigured && data.webflow.installUrl ? (
+                      <a href={data.webflow.installUrl} className="sw-btn sw-btn-primary">
+                        Connect
+                      </a>
+                    ) : (
+                      <em className="sw-tag sw-tag-muted">Unavailable</em>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
-          <div className="rounded-2xl border border-[var(--ln)] bg-[var(--sf)] p-4">
-            <div className="flex items-start gap-3">
-              <LogoMark bg="#0A0A0A">
-                <span className="text-[13px] font-black text-[#0eb894]">Xi</span>
-              </LogoMark>
-              <div className="min-w-0 flex-1">
-                <div className="font-extrabold">Wix</div>
-                <p className="m-0 mt-1 text-[12.5px]" style={{ color: "var(--mut)" }}>
-                  {data.wix?.hint || "Manual embed or Wix App install"}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {data.wix?.platformConfigured && data.wix.installUrl ? (
-                    <a href={data.wix.installUrl} className="sw-btn sw-btn-primary">
-                      Connect
-                    </a>
-                  ) : (
-                    <Link href={data.wix?.docsUrl || "/docs/wix"} className="sw-btn sw-btn-primary">
-                      Wix docs
+          {data.wix ? (
+            <div className="rounded-2xl border border-[var(--ln)] bg-[var(--sf)] p-4">
+              <div className="flex items-start gap-3">
+                <LogoMark bg="#0A0A0A">
+                  <span className="text-[13px] font-black text-[#0eb894]">Xi</span>
+                </LogoMark>
+                <div className="min-w-0 flex-1">
+                  <div className="font-extrabold">Wix</div>
+                  <p className="m-0 mt-1 text-[12.5px]" style={{ color: "var(--mut)" }}>
+                    {data.wix.hint || "Manual embed or Wix App install"}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {data.wix.platformConfigured && data.wix.installUrl ? (
+                      <a href={data.wix.installUrl} className="sw-btn sw-btn-primary">
+                        Connect
+                      </a>
+                    ) : (
+                      <Link href={data.wix.docsUrl || "/docs/wix"} className="sw-btn sw-btn-primary">
+                        Wix docs
+                      </Link>
+                    )}
+                    <Link href={data.wix.landingUrl || "/wix"} className="sw-btn">
+                      Slotwise for Wix
                     </Link>
-                  )}
-                  <Link href={data.wix?.landingUrl || "/wix"} className="sw-btn">
-                    Slotwise for Wix
-                  </Link>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
           <div className="rounded-2xl border border-[var(--ln)] bg-[var(--sf)] p-4">
             <div className="flex items-start gap-3">

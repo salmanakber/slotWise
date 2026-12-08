@@ -80,24 +80,34 @@ export async function GET() {
       };
     });
 
+    const channel = (site as { channel?: string }).channel || "WEBFLOW";
+    const isWix = channel === "WIX";
+    const isWebflow = !isWix; // WEBFLOW / DIRECT → never surface Wix Marketplace install UI
+
     return NextResponse.json({
-      webflow: {
-        provider: "webflow",
-        platformConfigured: webflowReady,
-        installUrl: webflowReady ? "/api/webflow/install" : null,
-        hint: webflowReady ? null : "Webflow isn’t finished setting up yet",
-      },
-      wix: {
-        provider: "wix",
-        platformConfigured: Boolean(settings.wixAppId && settings.wixAppSecretSet),
-        installUrl: settings.wixAppId && settings.wixAppSecretSet ? "/api/wix/install" : null,
-        landingUrl: "/wix",
-        docsUrl: "/docs/wix",
-        hint:
-          settings.wixAppId && settings.wixAppSecretSet
-            ? "Connect via Wix App install, then place the embed from Branding"
-            : "Add Wix App ID/secret in Platform settings — or use manual embed from Branding",
-      },
+      channel,
+      // Only the site’s own host platform — never cross-promote Wix on Webflow review sites.
+      webflow: isWebflow
+        ? {
+            provider: "webflow",
+            platformConfigured: webflowReady,
+            installUrl: webflowReady ? "/api/webflow/install" : null,
+            hint: webflowReady ? null : "Webflow isn’t finished setting up yet",
+          }
+        : null,
+      wix: isWix
+        ? {
+            provider: "wix",
+            platformConfigured: Boolean(settings.wixAppId && settings.wixAppSecretSet),
+            installUrl: settings.wixAppId && settings.wixAppSecretSet ? "/api/wix/install" : null,
+            landingUrl: "/wix",
+            docsUrl: "/docs/wix",
+            hint:
+              settings.wixAppId && settings.wixAppSecretSet
+                ? "Connect via Wix App install, then place the embed from Branding"
+                : "Add Wix App ID/secret in Platform settings — or use manual embed from Branding",
+          }
+        : null,
       stripe: {
         provider: "stripe",
         platformConfigured: stripeReady,

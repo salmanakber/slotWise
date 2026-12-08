@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { CONTACT_EMAIL } from "@/lib/brand";
+import { CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/brand";
 import { DEMO_PUBLIC_KEY } from "@/lib/constants";
 import { getPublicPlans, type PublicPlan } from "@/lib/public-plans";
 
@@ -310,7 +310,7 @@ export default async function HomePage() {
         logo: "https://slotwise.hindaralabs.com/logo.png",
         parentOrganization: {
           "@type": "Organization",
-          name: "Hindara Labs",
+          name: LEGAL_ENTITY,
         },
       },
       {
@@ -1428,8 +1428,8 @@ export default async function HomePage() {
             </Link>
             <p className="mt-3 max-w-[36ch] text-xs leading-relaxed text-slate-500">
               Webflow-native appointment scheduling &amp; booking calendar for agencies,
-              consultants, and service brands. © {new Date().getFullYear()} Slotwise by Hindara
-              Labs.
+              consultants, and service brands. © {new Date().getFullYear()} Slotwise by{" "}
+              {LEGAL_ENTITY}.
             </p>
           </div>
 

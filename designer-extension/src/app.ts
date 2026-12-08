@@ -260,7 +260,7 @@ export async function boot(root: HTMLElement) {
           ${modeBanner()}
           <main class="main main-full">${body}</main>
           <p id="status" class="status" data-tone="${state.statusOk ? "ok" : "bad"}">${state.status}</p>
-          <p class="footer-note">Support <a href="mailto:hindarapro@gmail.com">hindarapro@gmail.com</a></p>
+          <p class="footer-note">Support <a href="mailto:tidyflaw@gmail.com">tidyflaw@gmail.com</a></p>
         </div>
         <button type="button" class="fab${showFab ? "" : " is-hidden"}" id="fabNew" title="New event">
           <span class="fab-plus"><span class="ico">${icons.plus}</span></span>
@@ -283,7 +283,7 @@ export async function boot(root: HTMLElement) {
         <nav class="tabs" role="tablist">${tabs}</nav>
         <main class="main">${body}</main>
         <p id="status" class="status" data-tone="${state.statusOk ? "ok" : "bad"}">${state.status}</p>
-        <p class="footer-note">Support <a href="mailto:hindarapro@gmail.com">hindarapro@gmail.com</a></p>
+        <p class="footer-note">Support <a href="mailto:tidyflaw@gmail.com">tidyflaw@gmail.com</a></p>
         <button type="button" class="fab${showFab ? "" : " is-hidden"}" id="fabNew" title="New event">
           <span class="fab-plus"><span class="ico">${icons.plus}</span></span>
           New event

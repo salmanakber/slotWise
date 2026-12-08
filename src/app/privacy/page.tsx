@@ -17,7 +17,7 @@ export default function PrivacyPage() {
           <span className="font-extrabold">Slotwise</span>
         </Link>
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-[#93a4bc]">Last updated 26 November 2026</p>
+        <p className="mt-2 text-sm text-[#93a4bc]">Last updated 8 December 2026</p>
         <div className="mt-10 space-y-4 text-[15px] leading-relaxed text-[#c9d0da] [&_a]:text-[#f5a000] [&_a]:underline [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-white [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
           <p>
             Slotwise is operated by <strong>{LEGAL_ENTITY}</strong> (“we”, “us”) at{" "}
