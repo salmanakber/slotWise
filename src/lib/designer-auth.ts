@@ -37,6 +37,8 @@ export function isAllowedDesignerOrigin(origin: string | null): boolean {
     const u = new URL(origin);
     if (u.protocol !== "https:" && u.protocol !== "http:") return false;
     const host = u.hostname.toLowerCase();
+    // Designer Extension iframe: https://<extension-id>.webflow-ext.com
+    if (host === "webflow-ext.com" || host.endsWith(".webflow-ext.com")) return true;
     if (host === "webflow.com" || host.endsWith(".webflow.com")) return true;
     // Local Designer Extension / Vite preview while developing the panel
     if (host === "localhost" || host === "127.0.0.1") return true;
