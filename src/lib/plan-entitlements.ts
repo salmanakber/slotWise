@@ -25,6 +25,8 @@ type TierLimits = {
   bookingsLimit: number | null;
   staffLimit: number | null;
   themesLimit: number;
+  /** Wix Site Widgets only — how many booking blocks per site; null = unlimited */
+  wixWidgetsLimit: number | null;
   features: EntitlementKey[];
   upgradeTo: PlanTier;
   label: string;
@@ -57,6 +59,7 @@ const TIER: Record<PlanTier, TierLimits> = {
     bookingsLimit: 25,
     staffLimit: 1,
     themesLimit: 2,
+    wixWidgetsLimit: 1,
     features: ["events", "canvas_embed", "publish", "themes", "staff"],
     upgradeTo: PlanTier.PRO,
     label: "Free",
@@ -67,6 +70,7 @@ const TIER: Record<PlanTier, TierLimits> = {
     bookingsLimit: 500,
     staffLimit: 3,
     themesLimit: 4,
+    wixWidgetsLimit: 5,
     features: [
       "events",
       "canvas_embed",
@@ -91,6 +95,7 @@ const TIER: Record<PlanTier, TierLimits> = {
     bookingsLimit: null,
     staffLimit: 15,
     themesLimit: 8,
+    wixWidgetsLimit: 25,
     features: [
       "events",
       "canvas_embed",
@@ -119,6 +124,7 @@ const TIER: Record<PlanTier, TierLimits> = {
     bookingsLimit: null,
     staffLimit: null,
     themesLimit: 8,
+    wixWidgetsLimit: null,
     features: [...ALL_FEATURES],
     upgradeTo: PlanTier.AGENCY,
     label: "Agency",
@@ -169,6 +175,7 @@ export function entitlementsForTier(tier: PlanTier | string | null | undefined) 
     bookingsLimit: cfg.bookingsLimit,
     staffLimit: cfg.staffLimit,
     themesLimit: cfg.themesLimit,
+    wixWidgetsLimit: cfg.wixWidgetsLimit,
     upgradeTo: cfg.upgradeTo,
     upgradeUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://slotwise.hindaralabs.com"}/dashboard/plans`,
     gates,

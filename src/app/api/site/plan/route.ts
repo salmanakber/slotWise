@@ -4,6 +4,7 @@ import { PlanTier } from "@prisma/client";
 import { z } from "zod";
 import type Stripe from "stripe";
 import { authOptions } from "@/lib/auth";
+import { isBillingBypassEmail } from "@/lib/billing-bypass";
 import { requireDemoSite } from "@/lib/site-admin";
 import { getStripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
@@ -43,6 +44,7 @@ export async function GET() {
     const currentTier = (site.plan?.tier as PlanTier) || PlanTier.FREE;
     const entitlements = entitlementsForTier(currentTier);
     const stripe = await getStripe();
+    const billingBypass = isBillingBypassEmail(session.user.email);
 
     return NextResponse.json({
       currentTier,
@@ -50,8 +52,10 @@ export async function GET() {
       siteName: site.branding?.businessName || site.name,
       sitePublicKey: site.publicKey,
       stripeReady: Boolean(stripe),
+      billingBypass,
       plans: plans.map((p) => {
         const amount = paidAmountCents(p);
+        const paid = p.tier !== PlanTier.FREE && amount > 0;
         return {
           id: p.id,
           tier: p.tier,
@@ -61,7 +65,7 @@ export async function GET() {
           staffLimit: p.staffLimit,
           themesLimit: p.themesLimit,
           features: p.features,
-          requiresCheckout: p.tier !== PlanTier.FREE && amount > 0,
+          requiresCheckout: paid && !billingBypass,
         };
       }),
     });
@@ -145,7 +149,8 @@ async function createSubscriptionCheckout(input: {
 /**
  * Change site plan.
  * - FREE: apply immediately.
- * - Paid: NEVER apply here — only return Stripe Checkout URL. Webhook / session verify applies plan.
+ * - Billing-bypass emails (Marketplace reviewers): any tier apply immediately, no Stripe.
+ * - Paid (everyone else): NEVER apply here — only return Stripe Checkout URL.
  */
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
@@ -167,8 +172,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, unchanged: true, tier: plan.tier });
     }
 
+    const billingBypass = isBillingBypassEmail(session.user.email);
     const amountCents = paidAmountCents(plan);
-    const requiresPayment = plan.tier !== PlanTier.FREE && amountCents > 0;
+    const requiresPayment =
+      !billingBypass && plan.tier !== PlanTier.FREE && amountCents > 0;
 
     if (requiresPayment) {
       const stripe = await getStripe();
@@ -211,7 +218,7 @@ export async function POST(request: Request) {
       });
     }
 
-    // Free only — apply immediately
+    // Free or billing-bypass — apply immediately
     await prisma.site.update({
       where: { id: site.id },
       data: { planId: plan.id },
@@ -219,15 +226,21 @@ export async function POST(request: Request) {
     await prisma.auditLog.create({
       data: {
         scope: "SITE",
-        action: "plan.changed",
+        action: billingBypass ? "plan.changed.bypass" : "plan.changed",
         siteId: site.id,
-        meta: { tier: plan.tier, planId: plan.id },
+        meta: {
+          tier: plan.tier,
+          planId: plan.id,
+          billingBypass,
+          email: session.user.email ?? null,
+        },
       },
     });
 
     return NextResponse.json({
       ok: true,
       applied: true,
+      billingBypass,
       tier: plan.tier,
       label: entitlementsForTier(plan.tier).label,
     });

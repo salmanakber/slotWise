@@ -34,6 +34,14 @@ export default function BrandingPage() {
   const [showStaff, setShowStaff] = useState(true);
   const [showBadge, setShowBadge] = useState(true);
   const [widgetKey, setWidgetKey] = useState(0);
+  /** Wix-only: save to workspace default or a specific site widget */
+  const [isWix, setIsWix] = useState(false);
+  const [saveScope, setSaveScope] = useState<"workspace" | string>("workspace");
+  const [wixWidgets, setWixWidgets] = useState<
+    Array<{ widgetKey: string; label: string | null; useWorkspaceBrand: boolean }>
+  >([]);
+  const [wixLimit, setWixLimit] = useState<number | null>(null);
+  const [wixUsed, setWixUsed] = useState(0);
 
   const theme = useMemo(() => THEMES.find((t) => t.key === themeKey) ?? THEMES[0], [themeKey]);
 
@@ -103,6 +111,17 @@ export default function BrandingPage() {
 
   useEffect(() => {
     let cancelled = false;
+    void fetch("/api/site/wix-widgets", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.isWix) return;
+        setIsWix(true);
+        setWixWidgets(data.widgets || []);
+        setWixLimit(data.limit ?? null);
+        setWixUsed(data.used ?? 0);
+      })
+      .catch(() => undefined);
+
     void fetch("/api/site/branding", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -171,27 +190,50 @@ export default function BrandingPage() {
     setSaving(true);
     setSavedMsg("");
     try {
+      const payload = {
+        themeKey,
+        accent,
+        inkColor,
+        radius,
+        font,
+        layout,
+        calendarStyle,
+        stripWidthPx,
+        popupButtonText,
+        businessName: name,
+        showStaff,
+        showPrice,
+        showDuration,
+        showBadge,
+        showLoader,
+        loaderStyle,
+      };
+
+      // Wix: save to one widget instead of workspace default
+      if (isWix && saveScope !== "workspace") {
+        const res = await fetch("/api/site/wix-widgets", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            widgetKey: saveScope,
+            useWorkspaceBrand: false,
+            ...payload,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error(err?.error || "Could not save widget branding");
+        }
+        broadcastSiteTheme(resolveSiteTheme(payload), { committed: true });
+        setWidgetKey((k) => k + 1);
+        setSavedMsg("Saved for this Wix widget only. Publish the site to update the live page.");
+        return;
+      }
+
       const res = await fetch("/api/site/branding", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          themeKey,
-          accent,
-          inkColor,
-          radius,
-          font,
-          layout,
-          calendarStyle,
-          stripWidthPx,
-          popupButtonText,
-          businessName: name,
-          showStaff,
-          showPrice,
-          showDuration,
-          showBadge,
-          showLoader,
-          loaderStyle,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => null);
@@ -202,7 +244,11 @@ export default function BrandingPage() {
       applySiteThemeToDocument(tokens);
       broadcastSiteTheme(tokens, { committed: true });
       setWidgetKey((k) => k + 1);
-      setSavedMsg("Saved. Workspace and booking page now use this theme.");
+      setSavedMsg(
+        isWix
+          ? "Saved as workspace default. Widgets set to “Use workspace theme” will pick this up after Publish."
+          : "Saved. Workspace and booking page now use this theme.",
+      );
     } catch (e) {
       setSavedMsg(e instanceof Error ? e.message : "Save failed");
     } finally {
@@ -213,6 +259,69 @@ export default function BrandingPage() {
   return (
     <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <div className="grid gap-3.5 content-start">
+        {isWix ? (
+          <section className="sw-card">
+            <h2 className="mb-1 text-[15px] font-extrabold">Apply branding to</h2>
+            <p className="mb-3 text-[13px]" style={{ color: "var(--mut)" }}>
+              Workspace theme is the default for new Wix widgets. Or save directly to one widget.
+              {wixLimit !== null ? (
+                <>
+                  {" "}
+                  Plan allows <strong>{wixUsed}/{wixLimit}</strong> booking widgets.
+                </>
+              ) : (
+                <> You can place unlimited booking widgets.</>
+              )}
+            </p>
+            <div className="grid gap-2">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px]"
+                style={{ borderColor: saveScope === "workspace" ? "var(--ac)" : "var(--ln)" }}
+              >
+                <input
+                  type="radio"
+                  name="brand-scope"
+                  checked={saveScope === "workspace"}
+                  onChange={() => setSaveScope("workspace")}
+                  className="mt-0.5"
+                />
+                <span>
+                  <strong>Workspace default</strong>
+                  <span className="mt-0.5 block" style={{ color: "var(--mut)" }}>
+                    Standalone theme for the dashboard and widgets that inherit workspace branding.
+                  </span>
+                </span>
+              </label>
+              {wixWidgets.map((w) => (
+                <label
+                  key={w.widgetKey}
+                  className="flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px]"
+                  style={{ borderColor: saveScope === w.widgetKey ? "var(--ac)" : "var(--ln)" }}
+                >
+                  <input
+                    type="radio"
+                    name="brand-scope"
+                    checked={saveScope === w.widgetKey}
+                    onChange={() => setSaveScope(w.widgetKey)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong>{w.label || "Booking widget"}</strong>
+                    <span className="mt-0.5 block font-mono text-[11px]" style={{ color: "var(--mut)" }}>
+                      {w.widgetKey}
+                      {w.useWorkspaceBrand ? " · using workspace" : " · custom"}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              {!wixWidgets.length ? (
+                <p className="text-[12px]" style={{ color: "var(--mut)" }}>
+                  No widgets registered yet — place Slotwise Booking in the Editor (Settings once), then they appear here.
+                </p>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
         <section className="sw-card">
           <h2 className="mb-1 text-[15px] font-extrabold">Theme and color</h2>
           <p className="mb-3 text-[13px]" style={{ color: "var(--mut)" }}>
@@ -417,7 +526,12 @@ export default function BrandingPage() {
               </p>
             </div>
             {publicKey ? (
-              <Link href={`/book/${publicKey}`} className="sw-btn" target="_blank">
+              <Link
+                href={`/book/${publicKey}`}
+                className="sw-btn"
+                style={{ color: "var(--ink)" }}
+                target="_blank"
+              >
                 Open full page
               </Link>
             ) : null}

@@ -57,6 +57,7 @@ function PlansInner() {
   const [currentTier, setCurrentTier] = useState("FREE");
   const [siteName, setSiteName] = useState("");
   const [stripeReady, setStripeReady] = useState(true);
+  const [billingBypass, setBillingBypass] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
 
@@ -71,6 +72,7 @@ function PlansInner() {
     setCurrentTier(json.currentTier || "FREE");
     setSiteName(json.siteName || "");
     setStripeReady(json.stripeReady !== false);
+    setBillingBypass(Boolean(json.billingBypass));
   }, []);
 
   useEffect(() => {
@@ -136,14 +138,19 @@ function PlansInner() {
         throw new Error(json.error || "Upgrade failed");
       }
 
-      // Paid plans MUST redirect to Stripe — never treat as applied
+      // Paid plans MUST redirect to Stripe — unless this account has billing bypass
       if (json.checkoutUrl && typeof json.checkoutUrl === "string") {
         setMsg("Redirecting to Stripe Checkout…");
         window.location.assign(json.checkoutUrl);
         return;
       }
 
-      if (tier !== "FREE" && (json.requiresCheckout || needsStripe({ tier, priceMonthly: 1 } as PlanCard))) {
+      if (
+        !billingBypass &&
+        !json.billingBypass &&
+        tier !== "FREE" &&
+        (json.requiresCheckout || needsStripe({ tier, priceMonthly: 1 } as PlanCard))
+      ) {
         throw new Error(
           json.error ||
             "Stripe Checkout URL missing. Add Platform → Stripe secret key, then try again.",
@@ -196,7 +203,12 @@ function PlansInner() {
           as Webflow Designer.
         </p>
       ) : null}
-      {!stripeReady ? (
+      {billingBypass ? (
+        <div className="rounded-xl border border-[var(--ln)] bg-[var(--bg)] px-3.5 py-3 text-[13px] font-semibold">
+          Review access: you can switch any plan instantly — no card or Stripe Checkout.
+        </div>
+      ) : null}
+      {!stripeReady && !billingBypass ? (
         <div className="rounded-xl border border-[var(--ln)] bg-[var(--bg)] px-3.5 py-3 text-[13px] font-semibold text-[var(--bad)]">
           Stripe keys are missing. Paid upgrades cannot start until Platform → Stripe has a secret
           key.
@@ -210,7 +222,8 @@ function PlansInner() {
       <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((p) => {
           const current = p.tier === currentTier;
-          const paid = needsStripe(p);
+          const paid = needsStripe(p) && !billingBypass && p.requiresCheckout !== false;
+          const instantSwitch = billingBypass || !paid;
           return (
             <section
               key={p.tier}
@@ -240,6 +253,11 @@ function PlansInner() {
                   Opens Stripe Checkout — plan unlocks after payment.
                 </p>
               ) : null}
+              {billingBypass && !current && p.tier !== "FREE" ? (
+                <p className="m-0 text-[11.5px] font-semibold" style={{ color: "var(--mut)" }}>
+                  Instant switch — no payment required.
+                </p>
+              ) : null}
               <button
                 type="button"
                 className={`sw-btn ${current ? "" : "sw-btn-primary"}`}
@@ -254,7 +272,9 @@ function PlansInner() {
                     ? "Current plan"
                     : paid
                       ? "Upgrade with Stripe"
-                      : "Switch to Free"}
+                      : instantSwitch && p.tier !== "FREE"
+                        ? `Switch to ${p.name}`
+                        : "Switch to Free"}
               </button>
             </section>
           );

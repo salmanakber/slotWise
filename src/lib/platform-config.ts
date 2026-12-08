@@ -551,7 +551,27 @@ export async function updatePlatformSettings(input: PlatformSettingsUpdate) {
   if (input.wixAppSecret?.trim()) {
     data.wixAppSecretEncrypted = encryptSecret(input.wixAppSecret.trim());
   }
-  if (input.wixPublicKey !== undefined) data.wixPublicKey = input.wixPublicKey || null;
+  if (input.wixPublicKey !== undefined) {
+    const raw = input.wixPublicKey?.trim() || "";
+    if (!raw) {
+      data.wixPublicKey = null;
+    } else {
+      // Keep PEM usable even if pasted into a single-line field (spaces instead of newlines).
+      let pem = raw.replace(/\\n/g, "\n");
+      if (!pem.includes("BEGIN PUBLIC KEY")) {
+        pem = `-----BEGIN PUBLIC KEY-----\n${pem}\n-----END PUBLIC KEY-----`;
+      }
+      const match = pem.match(
+        /-----BEGIN PUBLIC KEY-----\s*([A-Za-z0-9+/=\s]+)\s*-----END PUBLIC KEY-----/,
+      );
+      if (match) {
+        const body = match[1].replace(/\s+/g, "");
+        const wrapped = body.match(/.{1,64}/g)?.join("\n") ?? body;
+        pem = `-----BEGIN PUBLIC KEY-----\n${wrapped}\n-----END PUBLIC KEY-----`;
+      }
+      data.wixPublicKey = pem;
+    }
+  }
   if (input.googleClientId !== undefined) data.googleClientId = input.googleClientId || null;
   if (input.googleClientSecret?.trim()) {
     data.googleClientSecretEncrypted = encryptSecret(input.googleClientSecret.trim());

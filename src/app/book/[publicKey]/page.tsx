@@ -12,11 +12,12 @@ export default async function BookPage({
   searchParams,
 }: {
   params: Promise<{ publicKey: string }>;
-  searchParams: Promise<{ embed?: string }>;
+  searchParams: Promise<{ embed?: string; widget?: string }>;
 }) {
   const { publicKey } = await params;
-  const { embed } = await searchParams;
+  const { embed, widget } = await searchParams;
   const isEmbed = embed === "1" || embed === "true";
+  const widgetKey = widget?.trim() || undefined;
 
   const row = await prisma.site
     .findUnique({
@@ -67,7 +68,7 @@ export default async function BookPage({
         `}</style>
         <Ga4Script measurementId={ga4Id} />
         <MetaPixelScript pixelId={metaPixelId} />
-        <BookingWidget publicKey={publicKey} embed />
+        <BookingWidget publicKey={publicKey} embed widgetKey={widgetKey} />
       </main>
     );
   }

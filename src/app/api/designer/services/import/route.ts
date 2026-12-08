@@ -1,17 +1,12 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { canUse, entitlementsForTier } from "@/lib/plan-entitlements";
-import { findSiteForDesigner } from "@/lib/designer/site";
+import { prisma } from "@/lib/prisma";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 const rowSchema = z.object({
@@ -38,18 +33,20 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   try {
     const body = bodySchema.parse(await request.json());
-    const site = await findSiteForDesigner({
+    const auth = await requireDesignerAuth(request, {
       webflowSiteId: body.webflowSiteId,
       publicKey: body.publicKey,
     });
-    if (!site) return NextResponse.json({ error: "Site not found" }, { status: 404, headers: cors });
+    if (!auth.ok) return auth.response;
+    const { site } = auth;
 
     const tier = site.plan?.tier ?? "FREE";
     const ent = entitlementsForTier(tier);
     if (!canUse(tier, "import_export")) {
-      return NextResponse.json(
+      return designerJson(
+        request,
         { error: "Import / export requires Pro", upgrade: true, entitlements: ent },
-        { status: 402, headers: cors },
+        { status: 402 },
       );
     }
 
@@ -81,11 +78,12 @@ export async function POST(request: Request) {
       created += 1;
     }
 
-    return NextResponse.json({ created, entitlements: ent }, { headers: cors });
+    return designerJson(request, { created, entitlements: ent });
   } catch (e) {
-    return NextResponse.json(
+    return designerJson(
+      request,
       { error: e instanceof Error ? e.message : "Import failed" },
-      { status: 400, headers: cors },
+      { status: 400 },
     );
   }
 }

@@ -1,16 +1,14 @@
-import { NextResponse } from "next/server";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { THEMES } from "@/lib/themes";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
-export async function GET() {
-  return NextResponse.json({ themes: THEMES }, { headers: cors });
+export async function GET(request: Request) {
+  const auth = await requireDesignerAuth(request);
+  if (!auth.ok) return auth.response;
+  return designerJson(request, { themes: THEMES });
 }

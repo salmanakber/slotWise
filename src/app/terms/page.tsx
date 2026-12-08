@@ -21,7 +21,8 @@ export default function TermsPage() {
         <div className="mt-10 space-y-4 text-[15px] leading-relaxed text-[#c9d0da] [&_a]:text-[#f5a000] [&_a]:underline [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-white [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
           <p>
             By using Slotwise at <strong>slotwise.hindaralabs.com</strong> you agree to these terms
-            with <strong>{LEGAL_ENTITY}</strong> (“we”, “us”).
+            with <strong>{LEGAL_ENTITY}</strong> (“we”, “us”). This page covers the{" "}
+            <strong>Webflow</strong> product only.
           </p>
 
           <h2>The service</h2>

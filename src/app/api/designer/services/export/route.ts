@@ -1,36 +1,39 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import {
+  designerCorsHeaders,
+  designerJson,
+  designerOptions,
+  requireDesignerAuth,
+} from "@/lib/designer-auth";
 import { canUse, entitlementsForTier } from "@/lib/plan-entitlements";
-import { findSiteForDesigner } from "@/lib/designer/site";
+import { prisma } from "@/lib/prisma";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const format = url.searchParams.get("format") || "json";
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: url.searchParams.get("webflowSiteId"),
     publicKey: url.searchParams.get("publicKey"),
   });
-  if (!site) return NextResponse.json({ error: "Site not found" }, { status: 404, headers: cors });
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
 
   const tier = site.plan?.tier ?? "FREE";
   if (!canUse(tier, "import_export")) {
-    return NextResponse.json(
+    return designerJson(
+      request,
       {
         error: "Import / export requires Pro",
         upgrade: true,
         entitlements: entitlementsForTier(tier),
       },
-      { status: 402, headers: cors },
+      { status: 402 },
     );
   }
 
@@ -57,6 +60,10 @@ export async function GET(request: Request) {
         s.featured,
       ].join(","),
     );
+    const cors = designerCorsHeaders(request);
+    if (!cors) {
+      return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
+    }
     return new NextResponse([header, ...rows].join("\n"), {
       headers: {
         ...cors,
@@ -66,10 +73,11 @@ export async function GET(request: Request) {
     });
   }
 
-  return NextResponse.json(
-    { exportedAt: new Date().toISOString(), site: site.publicKey, services },
-    { headers: cors },
-  );
+  return designerJson(request, {
+    exportedAt: new Date().toISOString(),
+    site: site.publicKey,
+    services,
+  });
 }
 
 function csv(v: string) {

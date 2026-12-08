@@ -144,6 +144,8 @@ model Site {
   /** Wix site / metaSite id when channel is WIX (Phase 3 OAuth). */
   wixSiteId       String?    @unique
   wixSiteName     String?
+  /** When the Wix Site Widget was confirmed placed (settings panel or owner mark). Wix-only. */
+  wixWidgetPlacedAt DateTime?
   customCodeApplied Boolean  @default(false)
   lastSeenAt      DateTime?
   createdAt       DateTime   @default(now())
@@ -156,6 +158,7 @@ model Site {
   plan   Plan?   @relation(fields: [planId], references: [id])
 
   branding        Branding?
+  wixWidgetConfigs WixWidgetConfig[]
   webflowToken    WebflowToken?
   wixToken        WixToken?
   stripeAccount   StripeAccount?
@@ -253,6 +256,41 @@ model Branding {
   /** Meta (Facebook) Pixel ID — numeric. Injected on public booking pages. */
   metaPixelId      String?
   updatedAt    DateTime     @updatedAt
+}
+
+/**
+ * Wix-only: per Site Widget branding overrides.
+ * widgetKey is stored on the custom element attribute and survives Publish.
+ * When useWorkspaceBrand=true, workspace Branding is used; otherwise override fields apply.
+ */
+model WixWidgetConfig {
+  id                String   @id @default(cuid())
+  siteId            String
+  site              Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  widgetKey         String
+  label             String?
+  useWorkspaceBrand Boolean  @default(true)
+  themeKey          String?
+  accent            String?
+  inkColor          String?
+  radius            Int?
+  font              String?
+  layout            String?
+  calendarStyle     String?
+  stripWidthPx      Int?
+  popupButtonText   String?
+  businessName      String?
+  showStaff         Boolean?
+  showPrice         Boolean?
+  showDuration      Boolean?
+  showBadge         Boolean?
+  showLoader        Boolean?
+  loaderStyle       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([siteId, widgetKey])
+  @@index([siteId])
 }
 
 model WebflowToken {

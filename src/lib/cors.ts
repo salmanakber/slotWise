@@ -20,6 +20,13 @@ export function publicCorsOptions() {
   return new NextResponse(null, { status: 204, headers: PUBLIC_CORS_HEADERS });
 }
 
-export function publicJson(data: unknown, init?: { status?: number }) {
-  return withPublicCors(NextResponse.json(data, { status: init?.status ?? 200 }));
+export function publicJson(
+  data: unknown,
+  init?: { status?: number; headers?: Record<string, string> },
+) {
+  const res = withPublicCors(NextResponse.json(data, { status: init?.status ?? 200 }));
+  if (init?.headers) {
+    for (const [k, v] of Object.entries(init.headers)) res.headers.set(k, v);
+  }
+  return res;
 }

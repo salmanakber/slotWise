@@ -1518,6 +1518,7 @@ export async function boot(root: HTMLElement) {
             webflowSiteId: state.webflowSiteId,
             publicKey: state.bootstrap.site.publicKey,
           });
+          api.clearDesignerSession();
           state.bootstrap = {
             uninstalled: true,
             site: {
@@ -1940,7 +1941,10 @@ export async function boot(root: HTMLElement) {
       btn.addEventListener("click", async () => {
         const id = (btn as HTMLElement).dataset.del!;
         try {
-          await api.deleteService(id);
+          await api.deleteService(id, {
+            webflowSiteId: state.webflowSiteId,
+            publicKey: state.bootstrap?.site.publicKey,
+          });
           await refresh();
           void render();
         } catch (e) {
@@ -2023,15 +2027,14 @@ export async function boot(root: HTMLElement) {
         setStatus("Import / export requires Pro", false);
         return;
       }
-      window.open(
-        api.exportUrl({
+      void api
+        .exportServices({
           webflowSiteId: state.webflowSiteId,
           publicKey: state.bootstrap.site.publicKey,
           format,
-        }),
-        "_blank",
-        "noopener,noreferrer",
-      );
+        })
+        .then(() => setStatus(`Exported ${format.toUpperCase()}`))
+        .catch((e) => setStatus(e instanceof Error ? e.message : "Export failed", false));
     };
     root.querySelector("#exportJson")?.addEventListener("click", () => openExport("json"));
     root.querySelector("#exportCsv")?.addEventListener("click", () => openExport("csv"));

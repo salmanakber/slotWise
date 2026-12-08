@@ -10,7 +10,9 @@ import { encryptSecret } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import {
   createWixAccessToken,
+  embedWixBookingScript,
   fetchWixSiteProperties,
+  resolveWixEditorLinks,
   type WixAccessToken,
 } from "@/lib/wix";
 
@@ -30,16 +32,24 @@ function publicKeyFor(seed: string) {
   return `sw_${safe || randomBytes(4).toString("hex")}`;
 }
 
-async function ensureOwner(email: string | null | undefined, name: string | null | undefined) {
-  if (!email) return null;
-  const normalized = email.trim().toLowerCase();
+async function ensureOwner(
+  email: string | null | undefined,
+  name: string | null | undefined,
+  fallbackKey?: string | null,
+) {
+  const normalized =
+    email?.trim().toLowerCase() ||
+    (fallbackKey
+      ? `wix-${fallbackKey.replace(/[^a-zA-Z0-9]/g, "").slice(0, 24).toLowerCase()}@users.slotwise.app`
+      : null);
+  if (!normalized) return null;
   const existing = await prisma.user.findUnique({ where: { email: normalized } });
   if (existing) return existing;
   const passwordHash = await hash(randomBytes(24).toString("hex"), 10);
   return prisma.user.create({
     data: {
       email: normalized,
-      name: name?.trim() || normalized.split("@")[0],
+      name: name?.trim() || "Wix site owner",
       role: Role.WORKSPACE_OWNER,
       passwordHash,
     },
@@ -80,50 +90,67 @@ export async function provisionWixInstall(args: {
     args.displayName?.trim() ||
     `Wix site ${instanceId.slice(0, 8)}`;
 
-  const user = await ensureOwner(args.email, args.displayName);
+  // Always create/link an owner so post-install session + dashboard iframe work.
+  const user = await ensureOwner(args.email, args.displayName || siteName, instanceId);
   const workspace = await ensureWorkspace(user?.id ?? null, siteName);
   const free = await prisma.plan.findUnique({ where: { tier: PlanTier.FREE } });
 
-  // Prefer lookup by instance, then by tenant metaSite id
+  // Prefer real metaSiteId from Get App Instance — never store instanceId as dashboard id.
+  const links = await resolveWixEditorLinks(token.access_token).catch(() => null);
+  const wixSiteKey =
+    links?.metaSiteId?.trim() || tenantId?.trim() || instanceId;
+
+  // Reconnect after uninstall: token may be gone but Site.wixSiteId remains (unique).
   let site =
     (await prisma.site.findFirst({
       where: { wixToken: { instanceId } },
-      include: { wixToken: true },
     })) ||
+    (await prisma.site.findUnique({ where: { wixSiteId: wixSiteKey } })) ||
     (tenantId
-      ? await prisma.site.findUnique({ where: { wixSiteId: tenantId } })
+      ? await prisma.site.findUnique({ where: { wixSiteId: instanceId } })
       : null);
 
   if (!site) {
-    const desiredKey = publicKeyFor(tenantId || instanceId);
+    const desiredKey = publicKeyFor(wixSiteKey);
     const keyTaken = await prisma.site.findUnique({ where: { publicKey: desiredKey } });
-    site = await prisma.site.create({
-      data: {
-        publicKey: keyTaken ? `sw_${randomBytes(6).toString("hex")}` : desiredKey,
-        name: siteName,
-        channel: "WIX",
-        wixSiteId: tenantId || instanceId,
-        wixSiteName: siteName,
-        timezone: props?.timeZone || "UTC",
-        workspaceId: workspace.id,
-        planId: free?.id,
-      },
-    });
-    await prisma.branding.create({
-      data: { siteId: site.id, businessName: siteName },
-    }).catch(() => undefined);
-  } else {
-    site = await prisma.site.update({
-      where: { id: site.id },
-      data: {
-        channel: "WIX",
-        name: siteName,
-        wixSiteId: tenantId || site.wixSiteId || instanceId,
-        wixSiteName: siteName,
-        timezone: props?.timeZone || undefined,
-      },
-    });
+    try {
+      site = await prisma.site.create({
+        data: {
+          publicKey: keyTaken ? `sw_${randomBytes(6).toString("hex")}` : desiredKey,
+          name: siteName,
+          channel: "WIX",
+          status: "ACTIVE",
+          wixSiteId: wixSiteKey,
+          wixSiteName: siteName,
+          timezone: props?.timeZone || "UTC",
+          workspaceId: workspace.id,
+          planId: free?.id,
+        },
+      });
+      await prisma.branding
+        .create({
+          data: { siteId: site.id, businessName: siteName },
+        })
+        .catch(() => undefined);
+    } catch (e) {
+      // Race / leftover unique wixSiteId — reuse existing row
+      const existing = await prisma.site.findUnique({ where: { wixSiteId: wixSiteKey } });
+      if (!existing) throw e;
+      site = existing;
+    }
   }
+
+  site = await prisma.site.update({
+    where: { id: site.id },
+    data: {
+      channel: "WIX",
+      status: "ACTIVE",
+      name: siteName,
+      wixSiteId: wixSiteKey,
+      wixSiteName: siteName,
+      timezone: props?.timeZone || undefined,
+    },
+  });
 
   const expiresAt =
     typeof token.expires_in === "number"
@@ -148,6 +175,33 @@ export async function provisionWixInstall(args: {
       lastValidatedAt: new Date(),
     },
   });
+
+  // Keep owner on the site's workspace (handles earlier installs that created a site with no user).
+  if (user) {
+    const onSiteWorkspace = await prisma.membership.findFirst({
+      where: { userId: user.id, workspaceId: site.workspaceId },
+    });
+    if (!onSiteWorkspace) {
+      await prisma.membership.create({
+        data: {
+          userId: user.id,
+          workspaceId: site.workspaceId,
+          role: Role.WORKSPACE_OWNER,
+        },
+      });
+    }
+  }
+
+  // Optional: auto-inject site-wide script when Embedded Script extension is configured.
+  const embed = await embedWixBookingScript({
+    accessToken: token.access_token,
+    publicKey: site.publicKey,
+  });
+  if (embed.ok) {
+    console.log("[wix-provision] embedded script activated", site.publicKey);
+  } else if (!embed.skipped) {
+    console.warn("[wix-provision] embedded script skipped/failed", embed.error);
+  }
 
   return {
     userId: user?.id ?? null,

@@ -20,6 +20,7 @@ import { useInboxUnread } from "@/components/admin/nav-unread-badge";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { AdminShell } from "@/components/admin/shell";
 import { UsageQuota } from "@/components/admin/usage-quota";
+import { WixPlaceGuide, WixPlaceGuideButton } from "@/components/wix/wix-place-guide";
 
 /** Site-owner workspace — no Settings (platform secrets / AI live under /platform only). */
 const NAV_BASE = [
@@ -72,11 +73,15 @@ export function DashboardClientLayout({ children }: { children: React.ReactNode 
       brandMeta="Your workspace"
       headerAside={
         <>
+          <WixPlaceGuideButton />
           <NotificationBell />
           <UsageQuota />
         </>
       }
     >
+      <Suspense fallback={null}>
+        <WixPlaceGuide />
+      </Suspense>
       <Suspense fallback={null}>
         <AccessBanner />
       </Suspense>

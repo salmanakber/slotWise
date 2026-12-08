@@ -1,14 +1,51 @@
 import { SiteStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { SiteStatusToggle } from "./site-status-toggle";
+import { SitePlanSelect } from "./site-plan-select";
 
 export const dynamic = "force-dynamic";
 
 const FALLBACK = [
-  { id: "demo-1", publicKey: "sw_8f2k91", name: "Studio Nine", status: "ACTIVE" as SiteStatus, plan: "Pro", bookings: 412, workspace: "Studio Nine Agency" },
-  { id: "demo-2", publicKey: "sw_a91c22", name: "Northwind Clean", status: "ACTIVE" as SiteStatus, plan: "Business", bookings: 1180, workspace: "Northwind Co." },
-  { id: "demo-3", publicKey: "sw_c44d0", name: "Lens & Light", status: "INACTIVE" as SiteStatus, plan: "Agency", bookings: 0, workspace: "Agency Desk" },
-  { id: "demo-4", publicKey: "sw_e77aa", name: "Clinic One", status: "SUSPENDED" as SiteStatus, plan: "Business", bookings: 640, workspace: "Clinic One" },
+  {
+    id: "demo-1",
+    publicKey: "sw_8f2k91",
+    name: "Studio Nine",
+    status: "ACTIVE" as SiteStatus,
+    plan: "Pro",
+    planTier: "PRO",
+    bookings: 412,
+    workspace: "Studio Nine Agency",
+  },
+  {
+    id: "demo-2",
+    publicKey: "sw_a91c22",
+    name: "Northwind Clean",
+    status: "ACTIVE" as SiteStatus,
+    plan: "Business",
+    planTier: "BUSINESS",
+    bookings: 1180,
+    workspace: "Northwind Co.",
+  },
+  {
+    id: "demo-3",
+    publicKey: "sw_c44d0",
+    name: "Lens & Light",
+    status: "INACTIVE" as SiteStatus,
+    plan: "Agency",
+    planTier: "AGENCY",
+    bookings: 0,
+    workspace: "Agency Desk",
+  },
+  {
+    id: "demo-4",
+    publicKey: "sw_e77aa",
+    name: "Clinic One",
+    status: "SUSPENDED" as SiteStatus,
+    plan: "Business",
+    planTier: "BUSINESS",
+    bookings: 640,
+    workspace: "Clinic One",
+  },
 ];
 
 async function getSites() {
@@ -30,6 +67,7 @@ async function getSites() {
         name: s.name,
         status: s.status,
         plan: s.plan?.name ?? "Free",
+        planTier: s.plan?.tier ?? "FREE",
         bookings: s._count.bookings,
         workspace: s.workspace.name,
       })),
@@ -46,6 +84,10 @@ export default async function PlatformSitesPage() {
     <section className="sw-card">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-[15px] font-extrabold">All sites</h2>
+        <p className="m-0 w-full text-[12.5px] font-semibold" style={{ color: "var(--mut)" }}>
+          Plan dropdown assigns Free / Pro / Business / Agency immediately (no Stripe). Use this for
+          Marketplace reviewers and comps.
+        </p>
         {!live ? (
           <em className="sw-tag sw-tag-muted">Demo data · connect DATABASE_URL</em>
         ) : (
@@ -56,7 +98,7 @@ export default async function PlatformSitesPage() {
         <table className="w-full min-w-[760px] border-collapse text-left">
           <thead>
             <tr className="text-[12.5px] font-semibold" style={{ color: "var(--mut)" }}>
-              {["Site", "Workspace", "Plan", "Bookings", "Status", ""].map((h) => (
+              {["Site", "Workspace", "Plan (assign)", "Bookings", "Status", ""].map((h) => (
                 <th key={h || "actions"} className="px-2 py-2.5 font-semibold">
                   {h}
                 </th>
@@ -73,7 +115,9 @@ export default async function PlatformSitesPage() {
                   </small>
                 </td>
                 <td className="px-2 py-2.5 whitespace-nowrap">{s.workspace}</td>
-                <td className="px-2 py-2.5">{s.plan}</td>
+                <td className="px-2 py-2.5">
+                  <SitePlanSelect siteId={s.id} currentTier={s.planTier} live={live} />
+                </td>
                 <td className="px-2 py-2.5">{s.bookings.toLocaleString()}</td>
                 <td className="px-2 py-2.5">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ln)] bg-[var(--bg)] px-2.5 py-1 text-[12.5px] font-semibold text-[var(--mut)]">

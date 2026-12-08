@@ -21,6 +21,9 @@
   },
   "dependencies": {
     "@prisma/client": "^6.16.0",
+    "@wix/app-management": "^1.0.177",
+    "@wix/editor": "^1.1084.0",
+    "@wix/sdk": "^1.21.19",
     "bcryptjs": "^3.0.2",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",

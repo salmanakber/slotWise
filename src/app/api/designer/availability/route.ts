@@ -1,19 +1,12 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { findSiteForDesigner } from "@/lib/designer/site";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
 export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 const daySchema = z.object({
@@ -41,13 +34,12 @@ const blockSchema = z.object({
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: url.searchParams.get("webflowSiteId"),
     publicKey: url.searchParams.get("publicKey"),
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
 
   const [days, timeOff] = await Promise.all([
     prisma.weeklyAvailability.findMany({
@@ -61,34 +53,30 @@ export async function GET(request: Request) {
     }),
   ]);
 
-  return NextResponse.json(
-    {
-      timezone: site.timezone,
-      days,
-      timeOff: timeOff.map((t) => ({
-        id: t.id,
-        startsAt: t.startsAt.toISOString(),
-        endsAt: t.endsAt.toISOString(),
-        reason: t.reason,
-      })),
-    },
-    { headers: cors },
-  );
+  return designerJson(request, {
+    timezone: site.timezone,
+    days,
+    timeOff: timeOff.map((t) => ({
+      id: t.id,
+      startsAt: t.startsAt.toISOString(),
+      endsAt: t.endsAt.toISOString(),
+      reason: t.reason,
+    })),
+  });
 }
 
 export async function PUT(request: Request) {
   const json = await request.json().catch(() => null);
   const parsed = hoursSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid hours" }, { status: 400, headers: cors });
+    return designerJson(request, { error: "Invalid hours" }, { status: 400 });
   }
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: parsed.data.webflowSiteId,
     publicKey: parsed.data.publicKey,
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
 
   await prisma.$transaction(async (tx) => {
     await tx.weeklyAvailability.deleteMany({ where: { siteId: site.id, staffId: null } });
@@ -107,29 +95,28 @@ export async function PUT(request: Request) {
     where: { siteId: site.id, staffId: null },
     orderBy: { dayOfWeek: "asc" },
   });
-  return NextResponse.json({ days, timezone: site.timezone }, { headers: cors });
+  return designerJson(request, { days, timezone: site.timezone });
 }
 
 export async function POST(request: Request) {
   const json = await request.json().catch(() => null);
   const parsed = blockSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid block" }, { status: 400, headers: cors });
+    return designerJson(request, { error: "Invalid block" }, { status: 400 });
   }
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: parsed.data.webflowSiteId,
     publicKey: parsed.data.publicKey,
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
 
   const startLocal = parsed.data.allDay ? "00:00" : parsed.data.startTime;
   const endLocal = parsed.data.allDay ? "23:59" : parsed.data.endTime;
   const startsAt = fromZonedTime(`${parsed.data.date}T${startLocal}:00`, site.timezone);
   const endsAt = fromZonedTime(`${parsed.data.date}T${endLocal}:00`, site.timezone);
   if (!(startsAt < endsAt)) {
-    return NextResponse.json({ error: "End must be after start" }, { status: 400, headers: cors });
+    return designerJson(request, { error: "End must be after start" }, { status: 400 });
   }
 
   const row = await prisma.timeOff.create({
@@ -141,32 +128,28 @@ export async function POST(request: Request) {
     },
   });
 
-  return NextResponse.json(
-    {
-      timeOff: {
-        id: row.id,
-        startsAt: row.startsAt.toISOString(),
-        endsAt: row.endsAt.toISOString(),
-        reason: row.reason,
-      },
+  return designerJson(request, {
+    timeOff: {
+      id: row.id,
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+      reason: row.reason,
     },
-    { headers: cors },
-  );
+  });
 }
 
 export async function DELETE(request: Request) {
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: url.searchParams.get("webflowSiteId"),
     publicKey: url.searchParams.get("publicKey"),
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
   if (!id) {
-    return NextResponse.json({ error: "Missing id" }, { status: 400, headers: cors });
+    return designerJson(request, { error: "Missing id" }, { status: 400 });
   }
   await prisma.timeOff.deleteMany({ where: { id, siteId: site.id } });
-  return NextResponse.json({ ok: true }, { headers: cors });
+  return designerJson(request, { ok: true });
 }

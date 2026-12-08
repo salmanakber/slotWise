@@ -36,7 +36,16 @@ export function appOrigin() {
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXTAUTH_URL ||
     "https://slotwise.hindaralabs.com";
-  return raw.replace(/\/$/, "");
+  const origin = raw.replace(/\/$/, "");
+  // Guard: a local `next build` can bake localhost into NEXT_PUBLIC_* — never use it in prod.
+  if (
+    process.env.NODE_ENV === "production" &&
+    (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+      origin.includes("localhost"))
+  ) {
+    return "https://slotwise.hindaralabs.com";
+  }
+  return origin;
 }
 
 export function webflowRedirectUri() {

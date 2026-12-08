@@ -106,12 +106,14 @@ export function PlatformSettingsForm({ initial, section }: Props) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      setForm(data);
+      // Merge so a partial API payload never drops fields the form still renders.
+      setForm((prev) => ({ ...prev, ...(data as PlatformPublicSettings) }));
       setStripeSecretKey("");
       setStripeWebhookSecret("");
       setResendApiKey("");
       setTwilioAuthToken("");
       setWebflowClientSecret("");
+      setWixAppSecret("");
       setGoogleClientSecret("");
       setMicrosoftClientSecret("");
       setZoomClientSecret("");
@@ -411,9 +413,9 @@ export function PlatformSettingsForm({ initial, section }: Props) {
           <section className="sw-card">
             <h2 className="mb-1 text-[15px] font-extrabold">Wix app</h2>
             <p className="mb-3 text-[13px]" style={{ color: "var(--mut)" }}>
-              Phase 1 prep — store Wix Dev Center credentials here. OAuth routes land in{" "}
-              <code className="text-[12px]">/api/wix/*</code> later; Webflow config above is
-              untouched.
+              Wix Dev Center credentials for{" "}
+              <code className="text-[12px]">/api/wix/install</code> and callback. Webflow
+              credentials above are separate and untouched.
             </p>
             <Field label="App ID">
               <input
@@ -423,11 +425,16 @@ export function PlatformSettingsForm({ initial, section }: Props) {
                 placeholder="Wix app id"
               />
             </Field>
-            <Field label="Public key" hint="Optional JWT public key from Wix">
-              <input
-                className="min-w-[260px] rounded-[10px] border border-[var(--ln)] bg-[var(--bg)] px-2.5 py-2"
+            <Field
+              label="Public key"
+              hint="Paste full PEM from Dev Center → Webhooks → Get Public Key (keep newlines)"
+            >
+              <textarea
+                className="min-h-[140px] min-w-[260px] w-full rounded-[10px] border border-[var(--ln)] bg-[var(--bg)] px-2.5 py-2 font-mono text-[12px]"
                 value={form.wixPublicKey ?? ""}
                 onChange={(e) => set("wixPublicKey", e.target.value || null)}
+                placeholder={"-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"}
+                spellCheck={false}
               />
             </Field>
             <Field label="App secret" hint={form.wixAppSecretSet ? "Configured" : "Not set"}>

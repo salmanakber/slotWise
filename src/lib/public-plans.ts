@@ -26,26 +26,26 @@ const MARKETING_BULLETS: Record<string, string[]> = {
   FREE: [
     "25 bookings / month",
     "1 staff · 2 themes",
+    "1 Wix booking widget",
     "Email reminders",
-    "Webflow embed",
   ],
   PRO: [
     "500 bookings / month",
     "3 staff · 4 themes",
+    "5 Wix booking widgets",
     "Calendar sync + deposits",
-    "SMS reminders · analytics",
   ],
   BUSINESS: [
     "Unlimited bookings",
     "15 staff · all 8 themes",
+    "25 Wix booking widgets",
     "AI Calendar Chat",
-    "Waitlist · packages · SMS",
   ],
   AGENCY: [
     "Unlimited client sites",
+    "Unlimited Wix widgets",
     "White-label ready",
     "Priority support",
-    "Everything in Business",
   ],
 };
 

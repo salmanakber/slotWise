@@ -86,21 +86,35 @@ textarea {
 .sw-btn {
   background: var(--pn);
   border: 1px solid var(--ln);
+  color: var(--ink);
   padding: 8px 14px;
   border-radius: 10px;
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .sw-btn:hover {
   border-color: var(--ac);
+  color: var(--ink);
 }
 
 .sw-btn-primary {
   background: var(--ac);
   border-color: var(--ac);
   color: var(--on);
+}
+
+.sw-btn-primary:hover {
+  color: var(--on);
+}
+
+a.sw-btn,
+a.sw-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sw-tag {

@@ -1,20 +1,13 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCalendarChatAnalytics } from "@/lib/ai-calendar-chat";
-import { findSiteForDesigner } from "@/lib/designer/site";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { canUse, entitlementsForTier } from "@/lib/plan-entitlements";
 import { prisma } from "@/lib/prisma";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PATCH, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
 export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 const patchSchema = z.object({
@@ -36,48 +29,44 @@ function planMeta(tier: string | null | undefined) {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: url.searchParams.get("webflowSiteId"),
     publicKey: url.searchParams.get("publicKey"),
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
 
   const analytics = await getCalendarChatAnalytics(site.id);
-  return NextResponse.json(
-    {
-      enabled: site.calendarChatEnabled,
-      publicKey: site.publicKey,
-      analytics,
-      ...planMeta(site.plan?.tier),
-    },
-    { headers: cors },
-  );
+  return designerJson(request, {
+    enabled: site.calendarChatEnabled,
+    publicKey: site.publicKey,
+    analytics,
+    ...planMeta(site.plan?.tier),
+  });
 }
 
 export async function PATCH(request: Request) {
   const json = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400, headers: cors });
+    return designerJson(request, { error: "Invalid payload" }, { status: 400 });
   }
 
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: parsed.data.webflowSiteId,
     publicKey: parsed.data.publicKey,
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
 
   if (!canUse(site.plan?.tier, "ai_calendar_chat")) {
-    return NextResponse.json(
+    return designerJson(
+      request,
       {
         error: "AI Calendar Chat requires Business or Agency",
         ...planMeta(site.plan?.tier),
       },
-      { status: 403, headers: cors },
+      { status: 403 },
     );
   }
 
@@ -88,13 +77,10 @@ export async function PATCH(request: Request) {
   });
   const analytics = await getCalendarChatAnalytics(site.id);
 
-  return NextResponse.json(
-    {
-      enabled: updated.calendarChatEnabled,
-      publicKey: updated.publicKey,
-      analytics,
-      ...planMeta(site.plan?.tier),
-    },
-    { headers: cors },
-  );
+  return designerJson(request, {
+    enabled: updated.calendarChatEnabled,
+    publicKey: updated.publicKey,
+    analytics,
+    ...planMeta(site.plan?.tier),
+  });
 }

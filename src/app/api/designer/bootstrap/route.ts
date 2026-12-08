@@ -1,28 +1,19 @@
-import { NextResponse } from "next/server";
-import { findSiteForDesigner, siteBootstrapPayload } from "@/lib/designer/site";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
+import { siteBootstrapPayload } from "@/lib/designer/site";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const webflowSiteId = url.searchParams.get("webflowSiteId");
-  const publicKey = url.searchParams.get("publicKey");
+  const auth = await requireDesignerAuth(request, {
+    webflowSiteId: url.searchParams.get("webflowSiteId"),
+    publicKey: url.searchParams.get("publicKey"),
+  });
+  if (!auth.ok) return auth.response;
 
-  const site = await findSiteForDesigner({ webflowSiteId, publicKey });
-  if (!site) {
-    return NextResponse.json(
-      { error: "Site not connected", installUrl: "/api/webflow/install" },
-      { status: 404, headers: cors },
-    );
-  }
-
-  return NextResponse.json(await siteBootstrapPayload(site), { headers: cors });
+  return designerJson(request, await siteBootstrapPayload(auth.site));
 }

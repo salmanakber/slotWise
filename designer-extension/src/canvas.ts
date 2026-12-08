@@ -22,6 +22,19 @@ export async function detectWebflowSiteId(): Promise<string | null> {
   }
 }
 
+/**
+ * Webflow Designer ID token — proves the current Designer user.
+ * Resolved server-side via POST /beta/token/resolve (never trusted raw).
+ */
+export async function getWebflowIdToken(): Promise<string | null> {
+  try {
+    const token = await wf()?.getIdToken?.();
+    return typeof token === "string" && token.length > 20 ? token : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function setExtensionLarge() {
   try {
     await wf()?.setExtensionSize?.("large");

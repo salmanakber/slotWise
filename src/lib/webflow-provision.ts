@@ -10,6 +10,7 @@ import {
   type WebflowAccessToken,
   type WebflowSiteSummary,
 } from "@/lib/webflow";
+import { ensureBypassOwnerUnlocked } from "@/lib/billing-bypass";
 
 export type ProvisionResult = {
   email: string | null;
@@ -223,6 +224,11 @@ export async function provisionWebflowInstall(token: WebflowAccessToken): Promis
       });
     }
   }
+
+  await ensureBypassOwnerUnlocked(
+    email,
+    sites.map((s) => s.id),
+  );
 
   return {
     email,

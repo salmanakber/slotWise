@@ -1,32 +1,23 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { findSiteForDesigner } from "@/lib/designer/site";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { listOwnerNotifications } from "@/lib/owner-notifications";
 import { prisma } from "@/lib/prisma";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PATCH, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
 export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: url.searchParams.get("webflowSiteId"),
     publicKey: url.searchParams.get("publicKey"),
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
-  const inbox = await listOwnerNotifications(site.id, 20);
-  return NextResponse.json(inbox, { headers: cors });
+  if (!auth.ok) return auth.response;
+  const inbox = await listOwnerNotifications(auth.site.id, 20);
+  return designerJson(request, inbox);
 }
 
 const patchSchema = z.object({
@@ -40,15 +31,15 @@ export async function PATCH(request: Request) {
   const json = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400, headers: cors });
+    return designerJson(request, { error: "Invalid payload" }, { status: 400 });
   }
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: parsed.data.webflowSiteId,
     publicKey: parsed.data.publicKey,
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not connected" }, { status: 404, headers: cors });
-  }
+  if (!auth.ok) return auth.response;
+  const { site } = auth;
+
   if (parsed.data.all) {
     await prisma.ownerNotification.updateMany({
       where: { siteId: site.id, readAt: null },
@@ -61,5 +52,5 @@ export async function PATCH(request: Request) {
     });
   }
   const inbox = await listOwnerNotifications(site.id, 20);
-  return NextResponse.json(inbox, { headers: cors });
+  return designerJson(request, inbox);
 }

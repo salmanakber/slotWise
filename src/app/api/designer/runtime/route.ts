@@ -1,25 +1,18 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { decryptSecret } from "@/lib/crypto";
-import { findSiteForDesigner } from "@/lib/designer/site";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { prisma } from "@/lib/prisma";
 import { ensureWidgetCustomCode } from "@/lib/webflow";
 
 export const dynamic = "force-dynamic";
-
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
 
 const bodySchema = z.object({
   webflowSiteId: z.string().optional().nullable(),
   publicKey: z.string().optional().nullable(),
 });
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 /**
@@ -28,21 +21,25 @@ export async function OPTIONS() {
  */
 export async function POST(request: Request) {
   try {
-    const parsed = bodySchema.parse(await request.json());
-    const site = await findSiteForDesigner({
+    const parsed = bodySchema.parse(await request.json().catch(() => ({})));
+    const auth = await requireDesignerAuth(request, {
       webflowSiteId: parsed.webflowSiteId,
       publicKey: parsed.publicKey,
     });
-    if (!site) {
-      return NextResponse.json({ error: "Site not found" }, { status: 404, headers: cors });
-    }
+    if (!auth.ok) return auth.response;
+    const { site } = auth;
+
     if (!site.webflowSiteId) {
-      return NextResponse.json({ error: "No Webflow site linked" }, { status: 400, headers: cors });
+      return designerJson(request, { error: "No Webflow site linked" }, { status: 400 });
     }
 
     const tokenRow = await prisma.webflowToken.findUnique({ where: { siteId: site.id } });
     if (!tokenRow?.accessTokenEncrypted) {
-      return NextResponse.json({ error: "Webflow token missing — reconnect the app" }, { status: 401, headers: cors });
+      return designerJson(
+        request,
+        { error: "Webflow token missing — reconnect the app" },
+        { status: 401 },
+      );
     }
 
     const accessToken = decryptSecret(tokenRow.accessTokenEncrypted);
@@ -53,18 +50,16 @@ export async function POST(request: Request) {
       data: { customCodeApplied: true },
     });
 
-    return NextResponse.json(
-      {
-        ok: true,
-        applied,
-        note: "Publish the Webflow site so widget.js appears on the live page.",
-      },
-      { headers: cors },
-    );
+    return designerJson(request, {
+      ok: true,
+      applied,
+      note: "Publish the Webflow site so widget.js appears on the live page.",
+    });
   } catch (e) {
-    return NextResponse.json(
+    return designerJson(
+      request,
       { error: e instanceof Error ? e.message : "Runtime apply failed" },
-      { status: 400, headers: cors },
+      { status: 400 },
     );
   }
 }

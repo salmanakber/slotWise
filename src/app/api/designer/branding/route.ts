@@ -1,17 +1,11 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { findSiteForDesigner } from "@/lib/designer/site";
+import { prisma } from "@/lib/prisma";
 import { getTheme } from "@/lib/themes";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PATCH, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 const patchSchema = z.object({
@@ -80,26 +74,23 @@ function brandingPayload(site: NonNullable<Awaited<ReturnType<typeof findSiteFor
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const site = await findSiteForDesigner({
+  const auth = await requireDesignerAuth(request, {
     webflowSiteId: url.searchParams.get("webflowSiteId"),
     publicKey: url.searchParams.get("publicKey"),
   });
-  if (!site) {
-    return NextResponse.json({ error: "Site not found" }, { status: 404, headers: cors });
-  }
-  return NextResponse.json({ branding: brandingPayload(site) }, { headers: cors });
+  if (!auth.ok) return auth.response;
+  return designerJson(request, { branding: brandingPayload(auth.site) });
 }
 
 export async function PATCH(request: Request) {
   try {
     const body = patchSchema.parse(await request.json());
-    const site = await findSiteForDesigner({
+    const auth = await requireDesignerAuth(request, {
       webflowSiteId: body.webflowSiteId,
       publicKey: body.publicKey,
     });
-    if (!site) {
-      return NextResponse.json({ error: "Site not found" }, { status: 404, headers: cors });
-    }
+    if (!auth.ok) return auth.response;
+    const { site } = auth;
 
     const theme = body.themeKey ? getTheme(body.themeKey) : null;
     const data = {
@@ -160,16 +151,14 @@ export async function PATCH(request: Request) {
       publicKey: site.publicKey,
     });
 
-    return NextResponse.json(
-      {
-        branding: refreshed ? brandingPayload(refreshed) : branding,
-      },
-      { headers: cors },
-    );
+    return designerJson(request, {
+      branding: refreshed ? brandingPayload(refreshed) : branding,
+    });
   } catch (e) {
-    return NextResponse.json(
+    return designerJson(
+      request,
       { error: e instanceof Error ? e.message : "Invalid payload" },
-      { status: 400, headers: cors },
+      { status: 400 },
     );
   }
 }

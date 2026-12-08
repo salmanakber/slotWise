@@ -22,7 +22,8 @@ export default function PrivacyPage() {
           <p>
             Slotwise is operated by <strong>{LEGAL_ENTITY}</strong> (“we”, “us”) at{" "}
             <strong>slotwise.hindaralabs.com</strong>. This policy explains what we collect, how we
-            use it, which third parties receive data, and what happens on uninstall.
+            use it, which third parties receive data, and what happens on uninstall. This page covers
+            the <strong>Webflow</strong> product only.
           </p>
 
           <h2>Who this covers</h2>

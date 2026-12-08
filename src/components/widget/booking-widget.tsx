@@ -7,6 +7,7 @@ import { BookingCalendar } from "@/components/widget/booking-calendar";
 import { CalendarChat } from "@/components/widget/calendar-chat";
 import { PartnerAppsPanel, PartnerReadyLink } from "@/components/widget/partner-apps";
 import { publicApiUrl, resolvePublicApiBase } from "@/lib/public-api";
+import { SITE_THEME_CHANNEL } from "@/lib/site-theme";
 import { formatCustomerPrice } from "@/lib/utils";
 
 type Service = {
@@ -107,6 +108,7 @@ export function BookingWidget({
   host,
   apiBase,
   brandingPreview,
+  widgetKey,
 }: {
   publicKey: string;
   initial?: SitePayload;
@@ -122,10 +124,15 @@ export function BookingWidget({
   apiBase?: string;
   /** Live unsaved branding overrides (dashboard Branding page preview). */
   brandingPreview?: BrandingPreview | null;
+  /** Wix Site Widget instance key — loads per-widget branding when set. */
+  widgetKey?: string;
 }) {
   const effectiveHost = host ?? (embed ? "iframe" : "page");
   const isFramed = effectiveHost === "iframe";
   const originBase = resolvePublicApiBase(apiBase);
+  const siteApiPath = widgetKey
+    ? `/api/v1/sites/${publicKey}?widget=${encodeURIComponent(widgetKey)}`
+    : `/api/v1/sites/${publicKey}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const [site, setSite] = useState<SitePayload | null>(initial ?? null);
   const [serviceId, setServiceId] = useState(initial?.services[0]?.id ?? "");
@@ -155,18 +162,81 @@ export function BookingWidget({
   const [meetingSkipped, setMeetingSkipped] = useState(false);
 
   useEffect(() => {
-    if (site) return;
-    fetch(publicApiUrl(`/api/v1/sites/${publicKey}`, originBase))
-      .then(async (r) => {
-        if (!r.ok) throw new Error("Site unavailable");
-        return r.json();
+    let cancelled = false;
+
+    function loadSite(opts?: { soft?: boolean }) {
+      return fetch(publicApiUrl(siteApiPath, originBase), {
+        cache: "no-store",
       })
-      .then((data: SitePayload) => {
-        setSite(data);
-        setServiceId(data.services[0]?.id ?? "");
-      })
-      .catch((e) => setError(e.message));
-  }, [publicKey, site, originBase]);
+        .then(async (r) => {
+          if (!r.ok) throw new Error("Site unavailable");
+          return r.json();
+        })
+        .then((data: SitePayload) => {
+          if (cancelled) return;
+          setSite(data);
+          setServiceId((prev) =>
+            prev && data.services.some((s) => s.id === prev)
+              ? prev
+              : (data.services[0]?.id ?? ""),
+          );
+          if (!opts?.soft) setError(null);
+        })
+        .catch((e) => {
+          if (!cancelled && !opts?.soft) setError(e.message);
+        });
+    }
+
+    // Initial load (skip if SSR/parent already provided initial)
+    if (!site) void loadSite();
+
+    // Wix Editor: Manage dashboard popup + this embed share origin.
+    // Branding save already BroadcastChannels — refresh without Editor reload.
+    if (!isFramed) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const onBump = () => {
+      void loadSite({ soft: true });
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") onBump();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "sw-site-theme-bump") onBump();
+    };
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel(SITE_THEME_CHANNEL);
+      bc.onmessage = (ev) => {
+        const raw = ev.data as { committed?: boolean; preview?: boolean } | null;
+        // Apply committed saves immediately; also refresh on any non-preview bump
+        if (raw?.committed || !raw?.preview) onBump();
+      };
+    } catch {
+      bc = null;
+    }
+
+    window.addEventListener("focus", onBump);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("storage", onStorage);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onBump);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("storage", onStorage);
+      try {
+        bc?.close();
+      } catch {
+        /* ignore */
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: load once + subscribe for framed embeds
+  }, [publicKey, originBase, isFramed, siteApiPath]);
 
   useEffect(() => {
     if (!site || !serviceId || !date) return;

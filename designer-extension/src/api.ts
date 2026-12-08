@@ -4,6 +4,113 @@ const APP_URL =
 
 export { APP_URL };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function wf(): any {
+  return (window as unknown as { webflow?: unknown }).webflow;
+}
+
+async function getWebflowIdToken(): Promise<string | null> {
+  try {
+    const token = await wf()?.getIdToken?.();
+    return typeof token === "string" && token.length > 20 ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Short-lived Slotwise designer session (Bearer). Never use cookies. */
+let sessionToken: string | null = null;
+let sessionExpiresAtMs = 0;
+let sessionSiteId: string | null = null;
+
+export function clearDesignerSession() {
+  sessionToken = null;
+  sessionExpiresAtMs = 0;
+  sessionSiteId = null;
+}
+
+async function ensureDesignerSession(webflowSiteId: string | null | undefined): Promise<string> {
+  if (!webflowSiteId) {
+    throw new Error("Webflow site id missing — open Slotwise from the Designer for a site.");
+  }
+
+  const stillValid =
+    sessionToken &&
+    sessionSiteId === webflowSiteId &&
+    Date.now() < sessionExpiresAtMs - 60_000;
+  if (stillValid && sessionToken) return sessionToken;
+
+  const idToken = await getWebflowIdToken();
+  if (!idToken) {
+    throw new Error(
+      "Could not get Webflow ID token. Update the Designer Extension and reopen Slotwise.",
+    );
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${APP_URL}/api/designer/session`, {
+      method: "POST",
+      mode: "cors",
+      credentials: "omit",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ idToken, webflowSiteId }),
+    });
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : "network error";
+    throw new Error(
+      reason === "Failed to fetch"
+        ? `Cannot reach Slotwise (${APP_URL}). Check the site is online, then reconnect the Webflow app.`
+        : reason,
+    );
+  }
+
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    token?: string;
+    expiresAt?: string;
+    expiresIn?: number;
+  };
+  if (!res.ok || !data.token) {
+    clearDesignerSession();
+    throw new Error(data.error || `Designer auth failed (${res.status})`);
+  }
+
+  sessionToken = data.token;
+  sessionSiteId = webflowSiteId;
+  if (data.expiresAt) {
+    sessionExpiresAtMs = Date.parse(data.expiresAt) || Date.now() + 15 * 60_000;
+  } else if (typeof data.expiresIn === "number") {
+    sessionExpiresAtMs = Date.now() + data.expiresIn * 1000;
+  } else {
+    sessionExpiresAtMs = Date.now() + 15 * 60_000;
+  }
+  return sessionToken;
+}
+
+function siteHintFromInit(path: string, init?: RequestInit): string | null {
+  try {
+    const u = new URL(path, "https://slotwise.local");
+    const fromQs = u.searchParams.get("webflowSiteId");
+    if (fromQs) return fromQs;
+  } catch {
+    /* ignore */
+  }
+  if (init?.body && typeof init.body === "string") {
+    try {
+      const body = JSON.parse(init.body) as { webflowSiteId?: string | null };
+      if (body.webflowSiteId) return body.webflowSiteId;
+    } catch {
+      /* ignore */
+    }
+  }
+  return sessionSiteId;
+}
+
 export type InboxItem = {
   id: string;
   type: string;
@@ -121,9 +228,12 @@ export type Service = {
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method || "GET").toUpperCase();
   const hasBody = init?.body != null && init.body !== "";
-  // Avoid Content-Type on GETs — it forces a CORS preflight and can fail inside Webflow's iframe.
+  const webflowSiteId = siteHintFromInit(path, init);
+  const token = await ensureDesignerSession(webflowSiteId);
+
   const headers: Record<string, string> = {
     Accept: "application/json",
+    Authorization: `Bearer ${token}`,
     ...((init?.headers as Record<string, string> | undefined) || {}),
   };
   if (hasBody || (method !== "GET" && method !== "HEAD")) {
@@ -137,6 +247,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
       method,
       headers,
       mode: "cors",
+      // Bearer session — never ambient cookies (Marketplace: credentials a hostile page cannot obtain)
       credentials: "omit",
       cache: "no-store",
     });
@@ -147,6 +258,21 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
         ? `Cannot reach Slotwise (${APP_URL}). Check the site is online, then reconnect the Webflow app.`
         : reason,
     );
+  }
+
+  // Refresh once on expired session
+  if (res.status === 401) {
+    clearDesignerSession();
+    const retryToken = await ensureDesignerSession(webflowSiteId);
+    headers.Authorization = `Bearer ${retryToken}`;
+    res = await fetch(`${APP_URL}${path}`, {
+      ...init,
+      method,
+      headers,
+      mode: "cors",
+      credentials: "omit",
+      cache: "no-store",
+    });
   }
 
   const data = await res.json().catch(() => ({}));
@@ -214,8 +340,14 @@ export function createService(body: Record<string, unknown>) {
   });
 }
 
-export function deleteService(id: string) {
-  return req<{ ok: boolean }>(`/api/designer/services?id=${encodeURIComponent(id)}`, {
+export function deleteService(
+  id: string,
+  params?: { webflowSiteId?: string | null; publicKey?: string | null },
+) {
+  const qs = new URLSearchParams({ id });
+  if (params?.webflowSiteId) qs.set("webflowSiteId", params.webflowSiteId);
+  if (params?.publicKey) qs.set("publicKey", params.publicKey);
+  return req<{ ok: boolean }>(`/api/designer/services?${qs}`, {
     method: "DELETE",
   });
 }
@@ -234,6 +366,44 @@ export function importServices(body: Record<string, unknown>) {
   });
 }
 
+/** Download export with Bearer auth (window.open cannot send Authorization). */
+export async function exportServices(params: {
+  webflowSiteId?: string | null;
+  publicKey?: string | null;
+  format: "json" | "csv";
+}) {
+  const qs = new URLSearchParams({ format: params.format });
+  if (params.webflowSiteId) qs.set("webflowSiteId", params.webflowSiteId);
+  if (params.publicKey) qs.set("publicKey", params.publicKey);
+  const path = `/api/designer/services/export?${qs}`;
+  const token = await ensureDesignerSession(params.webflowSiteId || sessionSiteId);
+  const res = await fetch(`${APP_URL}${path}`, {
+    method: "GET",
+    mode: "cors",
+    credentials: "omit",
+    cache: "no-store",
+    headers: {
+      Accept: params.format === "csv" ? "text/csv" : "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data as { error?: string }).error || `Export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = params.format === "csv" ? "slotwise-events.csv" : "slotwise-events.json";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** @deprecated use exportServices — kept for call-site migration */
 export function exportUrl(params: {
   webflowSiteId?: string | null;
   publicKey?: string | null;

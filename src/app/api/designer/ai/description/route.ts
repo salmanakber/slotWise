@@ -1,17 +1,12 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { generateEventDescription } from "@/lib/ai-description";
+import { designerJson, designerOptions, requireDesignerAuth } from "@/lib/designer-auth";
 import { canUse, entitlementsForTier } from "@/lib/plan-entitlements";
-import { findSiteForDesigner } from "@/lib/designer/site";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
 
 const schema = z.object({
@@ -27,31 +22,33 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await request.json());
-    const site = await findSiteForDesigner({
+    const auth = await requireDesignerAuth(request, {
       webflowSiteId: body.webflowSiteId,
       publicKey: body.publicKey,
     });
-    if (!site) return NextResponse.json({ error: "Site not found" }, { status: 404, headers: cors });
+    if (!auth.ok) return auth.response;
 
-    const tier = site.plan?.tier ?? "FREE";
+    const tier = auth.site.plan?.tier ?? "FREE";
     const ent = entitlementsForTier(tier);
     if (!canUse(tier, "ai_descriptions")) {
-      return NextResponse.json(
+      return designerJson(
+        request,
         {
           error: "AI descriptions are a Pro feature",
           upgrade: true,
           entitlements: ent,
         },
-        { status: 402, headers: cors },
+        { status: 402 },
       );
     }
 
     const result = await generateEventDescription(body);
-    return NextResponse.json(result, { headers: cors });
+    return designerJson(request, result);
   } catch (e) {
-    return NextResponse.json(
+    return designerJson(
+      request,
       { error: e instanceof Error ? e.message : "Failed" },
-      { status: 400, headers: cors },
+      { status: 400 },
     );
   }
 }

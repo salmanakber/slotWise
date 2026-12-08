@@ -63,8 +63,9 @@ export default async function WixInstallPage({
             <>
               <h1 className="text-2xl font-extrabold tracking-tight">Connected to Wix</h1>
               <p className="mt-3 text-sm text-[#9db5ab]">
-                <strong className="text-white">{name || "Your Wix site"}</strong> is linked. Place the
-                booking widget with the embed snippet from Branding → Add to Wix.
+                <strong className="text-white">{name || "Your Wix site"}</strong> is linked. Open{" "}
+                <strong className="text-white">Slotwise</strong> from your Wix site dashboard menu to
+                manage bookings inside Wix. Place the booking widget via Branding → Add to Wix.
               </p>
               {site ? (
                 <p className="mt-2 text-[12px] text-[#7f958b]">
@@ -73,16 +74,16 @@ export default async function WixInstallPage({
               ) : null}
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  href="/dashboard/branding"
+                  href="/wix/app?welcome=1"
                   className="inline-flex rounded-full bg-[#0eb894] px-6 py-3 text-sm font-extrabold text-[#04140f]"
                 >
-                  Open branding
+                  Open Slotwise app
                 </Link>
                 <Link
-                  href="/docs/wix"
+                  href="/dashboard?welcome=1"
                   className="inline-flex rounded-full border border-white/20 px-6 py-3 text-sm font-bold text-white"
                 >
-                  Wix docs
+                  Open dashboard
                 </Link>
               </div>
             </>

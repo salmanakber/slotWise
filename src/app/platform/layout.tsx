@@ -26,13 +26,13 @@ const NAV = [
 
 const TITLES: Record<string, [string, string]> = {
   "/platform": ["Activity", "Live platform health across all sites"],
-  "/platform/sites": ["Sites", "Activate, pause or inspect every installed site"],
+  "/platform/sites": ["Sites", "Assign plans (billing bypass), activate, or pause installs"],
   "/platform/customers": ["Customers", "Workspaces and agency accounts"],
   "/platform/plans": ["Plans and prices", "Edit what customers pay and get"],
   "/platform/stripe": ["Stripe", "Keys, webhook secret, fee, and Connect defaults"],
   "/platform/config": ["Configuration", "Feature flags and rollout controls"],
   "/platform/audit": ["Audit log", "Who changed what, across the platform"],
-  "/platform/settings": ["Settings", "Twilio, email, Webflow credentials, and maintenance"],
+  "/platform/settings": ["Settings", "Twilio, email, Webflow & Wix credentials, and maintenance"],
 };
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {

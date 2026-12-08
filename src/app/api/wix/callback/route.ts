@@ -5,7 +5,7 @@ import { Role } from "@prisma/client";
 import {
   appOrigin,
   getWixAppCredentials,
-  verifyWixSignedInstance,
+  resolveWixInstanceId,
   wixConfigured,
 } from "@/lib/wix";
 import { provisionWixInstall } from "@/lib/wix-provision";
@@ -44,6 +44,7 @@ async function maybeSetSession(userId: string | null) {
 /**
  * Wix post-install redirect.
  * Query: appId, tenantId, instanceId, signedInstance (+ optional state).
+ * Success → dashboard inside /wix/app with welcome.
  */
 export async function GET(request: Request) {
   if (!(await wixConfigured())) {
@@ -63,14 +64,18 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { publicKey } = await getWixAppCredentials();
-    const verified = verifyWixSignedInstance(signedInstance, publicKey || null);
-    const instanceId = verified.instanceId || instanceIdParam;
+    const { appSecret } = await getWixAppCredentials();
+    const resolved = await resolveWixInstanceId({
+      signedInstance,
+      instanceId: instanceIdParam,
+      appSecret,
+    });
+    const instanceId = resolved.instanceId;
 
     if (!instanceId) {
       return installRedirect("denied", { reason: "missing_instance" });
     }
-    if (signedInstance && publicKey && !verified.ok) {
+    if (signedInstance && !resolved.ok) {
       return installRedirect("denied", { reason: "invalid_signature" });
     }
 
@@ -79,20 +84,22 @@ export async function GET(request: Request) {
       tenantId,
     });
 
-    const res = installRedirect("connected", {
-      site: provisioned.site.publicKey,
-      name: provisioned.site.name,
-      wix: provisioned.site.wixSiteId || "",
-    });
+    const sessionToken = await maybeSetSession(provisioned.userId);
+    // Land straight in the app dashboard with welcome UI.
+    const dest = new URL(`${appOrigin()}/wix/app`);
+    dest.searchParams.set("welcome", "1");
+    dest.searchParams.set("site", provisioned.site.publicKey);
+    if (instanceId) dest.searchParams.set("instanceId", instanceId);
 
+    const res = NextResponse.redirect(dest.toString());
     res.cookies.set("wix_oauth_state", "", { path: "/", maxAge: 0 });
 
-    const sessionToken = await maybeSetSession(provisioned.userId);
     if (sessionToken) {
       const secure = appOrigin().startsWith("https://");
       const cookieName = secure
         ? "__Secure-next-auth.session-token"
         : "next-auth.session-token";
+      // Lax for top-level install redirect; session route sets None for iframe.
       res.cookies.set(cookieName, sessionToken, {
         httpOnly: true,
         sameSite: "lax",

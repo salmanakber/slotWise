@@ -1,7 +1,11 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions, isPlatformRole } from "@/lib/auth";
+import {
+  designerJson,
+  designerOptions,
+  requireDesignerAuth,
+} from "@/lib/designer-auth";
 import { prisma } from "@/lib/prisma";
 import { requireDemoSite } from "@/lib/site-admin";
 import { uninstallSlotwiseFromWebflowSite } from "@/lib/webflow-uninstall";
@@ -16,20 +20,39 @@ const bodySchema = z.object({
 
 /**
  * Marketplace-compliant uninstall (Webflow guidelines):
- * - DELETE App-applied Custom Code at site + page level (no leftover JS / no tombstone scripts)
+ * - DELETE App-applied Custom Code at site + page level
  * - Deactivate Slotwise so booking embeds stop serving
  * - Revoke + delete OAuth token
- * Call from Designer Disconnect BEFORE the owner revokes in Webflow settings, while the token works.
- * Canvas DOM embeds must be removed via Designer API (see designer-extension) — Webflow leaves those elements.
+ * Designer calls require a verified designer session Bearer token.
+ * Dashboard calls require a signed-in workspace owner / platform role.
  */
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
   const json = await request.json().catch(() => ({}));
   const parsed = bodySchema.safeParse(json ?? {});
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid uninstall request" }, { status: 400 });
+    return designerJson(request, { error: "Invalid uninstall request" }, { status: 400 });
   }
 
+  const bearer = request.headers.get("authorization") || request.headers.get("Authorization");
+  if (bearer?.toLowerCase().startsWith("bearer ")) {
+    const auth = await requireDesignerAuth(request, {
+      webflowSiteId: parsed.data.webflowSiteId,
+      publicKey: parsed.data.publicKey,
+    });
+    if (!auth.ok) return auth.response;
+
+    const result = await uninstallSlotwiseFromWebflowSite({
+      siteId: auth.site.id,
+      reason: "manual_uninstall",
+    });
+    return designerJson(request, {
+      ...result,
+      message:
+        "Slotwise cleaned up: App scripts removed from the site, bookings turned off, and Webflow access revoked. Publish your site so script removal goes live. If any booking iframe remains on a page, delete it in Designer (other pages too), then Publish.",
+    });
+  }
+
+  const session = await getServerSession(authOptions);
   let site =
     (parsed.data.siteId
       ? await prisma.site.findUnique({ where: { id: parsed.data.siteId } })
@@ -50,23 +73,23 @@ export async function POST(request: Request) {
   }
 
   if (!site) {
-    return NextResponse.json({ error: "Site not found" }, { status: 404 });
+    return designerJson(request, { error: "Site not found" }, { status: 404 });
   }
 
-  // Allow signed-in owners / platform, or Designer CORS with matching webflowSiteId
   const isOwner =
     Boolean(session?.user) &&
     (isPlatformRole(session?.user?.role) ||
-      (await prisma.membership.findFirst({
-        where: {
-          userId: session!.user!.id,
-          workspaceId: site.workspaceId,
-        },
-      })));
+      Boolean(
+        await prisma.membership.findFirst({
+          where: {
+            userId: session!.user!.id,
+            workspaceId: site.workspaceId,
+          },
+        }),
+      ));
 
-  const designerHint = Boolean(parsed.data.webflowSiteId || parsed.data.publicKey);
-  if (!isOwner && !designerHint) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isOwner) {
+    return designerJson(request, { error: "Unauthorized" }, { status: 401 });
   }
 
   const result = await uninstallSlotwiseFromWebflowSite({
@@ -74,27 +97,13 @@ export async function POST(request: Request) {
     reason: "manual_uninstall",
   });
 
-  return NextResponse.json(
-    {
-      ...result,
-      message:
-        "Slotwise cleaned up: App scripts removed from the site, bookings turned off, and Webflow access revoked. Publish your site so script removal goes live. If any booking iframe remains on a page, delete it in Designer (other pages too), then Publish.",
-    },
-    {
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-      },
-    },
-  );
+  return designerJson(request, {
+    ...result,
+    message:
+      "Slotwise cleaned up: App scripts removed from the site, bookings turned off, and Webflow access revoked. Publish your site so script removal goes live. If any booking iframe remains on a page, delete it in Designer (other pages too), then Publish.",
+  });
 }
 
-export async function OPTIONS() {
-  return new NextResponse(null, {
-    status: 204,
-    headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-    },
-  });
+export async function OPTIONS(request: Request) {
+  return designerOptions(request);
 }
